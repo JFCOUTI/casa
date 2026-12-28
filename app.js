@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), {num,r2}=Leitor;
-const VERSAO='12', CHAVE='casa-app-dados';
+const ANO_INICIAL='2026', VERSAO='13', CHAVE='casa-app-dados';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
@@ -241,21 +241,22 @@ async function lerPdf(arq,diz){
       a=(r.words||[]).filter(w=>w.text.trim()&&w.confidence>20).map(w=>({s:w.text.replace(/[|_]/g,'')||' ',x0:w.bbox.x0/k,x1:w.bbox.x1/k,y:((w.baseline.y0+w.baseline.y1)/2)/k+dy})) }
     its=its.concat(a) }
   await d.destroy?.(); const r=Leitor.ler(its,W); if(usou)r.avisos.unshift('Lido por OCR: compare os números com o PDF antes de gravar.'); r.ocr=usou; return r }
-/* Pula o que já está lançado com o mesmo valor e as vias repetidas. Na pasta entra de tudo, então pula também os PDFs que não são conta. */
+/* Pula o que é anterior a ANO_INICIAL, o que já está lançado com o mesmo valor e as vias repetidas. Na pasta entra de tudo, então pula também os PDFs que não são conta. */
 const jaTem=c=>contas.some(x=>id(x)===id(c)&&x.total===c.total&&(x.venc||!c.venc)), repetida=c=>revs.some(r=>id(r.conta)===id(c)&&r.conta.total===c.total);
 let lendo=false,parar=false; $('#b-parar').onclick=()=>{parar=true;$('#b-parar').disabled=true};
 async function receber(fs,zona,pasta){ if(lendo)return avisar('Espere terminar a leitura atual.'); fs=[...fs].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf'); if(!fs.length)return avisar(pasta?'Não há PDF nessa pasta.':'Nenhum PDF nessa seleção.');
   if(pasta&&fs.length>60&&!confirm(`A pasta tem ${fs.length} PDFs. Ler todos pode demorar. Continuar?`))return;
-  lendo=true; parar=false; const pula={ja:0,rep:0,nao:[]}; let lidos=0; $('#b-parar').hidden=fs.length<2; $('#b-parar').disabled=false; $('#pulados').innerHTML='';
+  lendo=true; parar=false; const pula={ja:0,rep:0,nao:[],ant:[]}; let lidos=0; $('#b-parar').hidden=fs.length<2; $('#b-parar').disabled=false; $('#pulados').innerHTML='';
   try{
   irPara(zona==='agua'||aba==='pais'?'pais':'importar'); const diz=t=>$('#prog').textContent=t; let ok=0;
   for(const [i,f] of fs.entries()){ if(parar)break; lidos++; diz(`Lendo ${i+1} de ${fs.length}: ${f.name}`);
     try{ const r=await lerPdf(f,diz); const c=r.conta; if(pasta&&c.tipo==='outra'&&!(r.prova&&c.total>0)){pula.nao.push(f.name);continue}
+      if(/^\d{4}-\d\d$/.test(c.ref||'')&&c.ref.slice(0,4)<ANO_INICIAL){pula.ant.push(`${f.name} (${nomeZ(c.tipo)}, ${mesTxt(c.ref)})`);continue}
       if(c.ref&&c.total>0&&(c.tipo!=='outra'||c.nome)){ if(jaTem(c)){pula.ja++;continue} if(repetida(c)){pula.rep++;continue} }
       if(zona&&r.conta.tipo!==zona){ if(r.conta.tipo==='outra'){r.conta.tipo=zona;delete r.conta.nome;r.avisos.push(`Não reconheci o modelo desta conta de ${nomeZ(zona)}. Complete os campos que faltam.`)} else r.avisos.push(`Você soltou em ${nomeZ(zona)}, mas o PDF é de ${nomeZ(r.conta.tipo)}. Vai ser gravado em ${nomeZ(r.conta.tipo)}${zona==='agua'?', junto das contas da casa':''}.`) } novaRev({...r,arq:f.name}); ok++ }catch(e){ console.error(e); if(pasta){pula.nao.push(f.name);continue} novaRev({conta:zona?{tipo:zona}:{tipo:'outra',nome:''},avisos:['Não consegui abrir este PDF ('+(e?.message||e)+'). Dá para preencher à mão.'],arq:f.name}) } }
-  { const n=(q,s,p)=>q?`${q} ${q>1?p:s}`:'', x=[n(pula.ja,'já lançada','já lançadas'),n(pula.rep,'via repetida','vias repetidas'),n(pula.nao.length,'PDF que não reconheci como conta','PDFs que não reconheci como conta')].filter(Boolean);
-    diz(`${parar?`Leitura parada em ${lidos} de ${fs.length} PDFs`:`${fs.length} ${fs.length>1?'PDFs lidos':'PDF lido'}${pasta?' na pasta':''}`}: ${ok?`${ok} ${pasta?(ok>1?'contas novas':'conta nova'):`${ok>1?'contas':'conta'} para conferir`}. Confira e grave.`:'nenhuma conta nova.'}${!pasta&&lidos>ok+pula.ja+pula.rep?` ${lidos-ok-pula.ja-pula.rep} não ${lidos-ok-pula.ja-pula.rep>1?'abriram':'abriu'}: veja abaixo.`:''}${x.length?` Pulei ${lista(x)}.`:''}`);
-    if(pula.nao.length)$('#pulados').innerHTML=`<details class="mut sm" style="margin-bottom:12px"><summary>Ver os PDFs não reconhecidos</summary><ul>${pula.nao.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>` }
+  { const falhou=lidos-ok-pula.ja-pula.rep-pula.ant.length, n=(q,s,p)=>q?`${q} ${q>1?p:s}`:'', x=[n(pula.ja,'já lançada','já lançadas'),n(pula.rep,'via repetida','vias repetidas'),n(pula.ant.length,'anterior a '+ANO_INICIAL,'anteriores a '+ANO_INICIAL),n(pula.nao.length,'PDF que não reconheci como conta','PDFs que não reconheci como conta')].filter(Boolean);
+    diz(`${parar?`Leitura parada em ${lidos} de ${fs.length} PDFs`:`${fs.length} ${fs.length>1?'PDFs lidos':'PDF lido'}${pasta?' na pasta':''}`}: ${ok?`${ok} ${pasta?(ok>1?'contas novas':'conta nova'):`${ok>1?'contas':'conta'} para conferir`}. Confira e grave.`:'nenhuma conta nova.'}${!pasta&&falhou?` ${falhou} não ${falhou>1?'abriram':'abriu'}: veja abaixo.`:''}${x.length?` Pulei ${lista(x)}.`:''}`);
+    $('#pulados').innerHTML=[['não reconhecidos',pula.nao],['anteriores a '+ANO_INICIAL,pula.ant]].map(([t,l])=>l.length?`<details class="mut sm" style="margin-bottom:12px"><summary>Ver os PDFs ${t}</summary><ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:'').join('') }
   }finally{ lendo=false; $('#b-parar').hidden=true } }
 /* pasta: pelo botão, onde o navegador permite, ou arrastada no computador */
 const TEM_PASTA='webkitdirectory' in document.createElement('input'); $('#b-pasta').hidden=!TEM_PASTA;
@@ -288,6 +289,7 @@ function checar(r){ const c=r.conta,a=[...r.avisos],f=[]; if(!/^\d{4}-(0[1-9]|1[
   if(c.tipo==='condominio'&&c.m3!=null&&c.lidAnt!=null&&c.lidAtu!=null&&Math.abs(c.lidAtu-c.lidAnt-c.m3)>.011)a.push(`As leituras dão ${fx(c.lidAtu-c.lidAnt)} m³ e o boleto cobra ${fx(c.m3)} m³.`);
   if(c.tipo==='agua'){ if(c.m3!=null&&c.lidAnt!=null&&c.lidAtu!=null&&c.lidAtu-c.lidAnt!==c.m3)a.push(`As leituras dão ${c.lidAtu-c.lidAnt} m³ e a fatura cobra ${c.m3} m³.`);
     if(!f.length&&c.lidAnt!=null){const [y,m]=c.ref.split('-').map(Number),v=contas.find(x=>x.tipo==='agua'&&x.ref===new Date(Date.UTC(y,m-2,1)).toISOString().slice(0,7)); if(v?.lidAtu!=null&&v.lidAtu!==c.lidAnt)a.push(`A leitura anterior (${c.lidAnt}) não bate com a de ${mesTxt(v.ref)} (${v.lidAtu}).`)} }
+  if(!f.includes('referência')&&c.ref.slice(0,4)<ANO_INICIAL)a.push(`Esta conta é anterior a ${ANO_INICIAL}.`);
   if(!f.length&&id(c)!==r.antigo&&contas.some(x=>id(x)===id(c)))a.push('Já existe esta conta neste mês. Gravar substitui a anterior.');
   return {a,f} }
 const htmlAv=(a,f)=>a.length||f.length?`<div class="av"><ul>${f.length?`<li>Falta preencher: ${lista(f)}.</li>`:''}${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
