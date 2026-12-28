@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), {num,r2}=Leitor;
-const ANO_INICIAL='2026', VERSAO='16', CHAVE='casa-app-dados';
+const ANO_INICIAL='2026', VERSAO='17', CHAVE='casa-app-dados';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
@@ -22,7 +22,7 @@ function graf(o){ const k='g'+filaG.length; filaG.push([k,o]);
   const lg=o.series.length>1?`<div class="leg">${o.series.map(s=>`<span><i style="background:${s.cor}"></i>${esc(s.nome)}</span>`).join('')}</div>`:'';
   return lg+`<div class="ch" id="${k}"></div>` }
 function passo(m){ const p=10**Math.floor(Math.log10(m)); return [1,2,2.5,5,10].map(x=>x*p).find(x=>m/x<=1)||m }
-function pintar(el,o){
+function pintar(el,o){ if(o.dias)return pintarDia(el,o);
   const W=Math.max(el.clientWidth,260),H=o.alt||250,n=o.rot.length,mL=o.mL||58,mR=12,mT=o.ref?40:22,mB=26;
   const linha=o.modo==='linha',grp=o.modo==='grupo'; const vals=o.series.flatMap(s=>s.d.filter(v=>v!=null));
   let hi,lo=0; if(linha||grp){hi=Math.max(0,...vals)} else {hi=Math.max(0,...o.rot.map((_,i)=>soma(o.series,s=>Math.max(s.d[i]||0,0)))); lo=Math.min(0,...o.rot.map((_,i)=>soma(o.series,s=>Math.min(s.d[i]||0,0))))}
@@ -186,14 +186,72 @@ function vPais(){
   ${card('O que chama atenção','',pts(P),'wide')}
   ${card('Fatura a fatura','Clique na situação para marcar como paga ou em aberto.',`<div class="tw"><table><thead><tr><th class="l">Referência</th><th class="l">Situação</th><th>Total</th><th>Vencimento</th><th>m³</th><th>Leitura</th><th>Lida em</th><th>Água</th><th>Esgoto</th><th>Serviços</th><th></th></tr></thead><tbody>${cs.map(c=>{const q=quitada(c);return `<tr><td class="l">${mesTxt(c.ref)}</td><td class="l"><button class="sit ${q?'ok':''}" data-pg="${esc(id(c))}" aria-pressed="${q}" aria-label="${mesTxt(c.ref)}: ${q?'paga':'em aberto'}">${q?'✓ Paga'+(c.pagoEm?' em '+MES[+c.pagoEm.slice(5,7)-1]:''):'Em aberto'}</button></td><td><b>${brl(c.total)}</b></td><td>${dBR(c.venc)}</td><td>${c.m3??'–'}</td><td>${c.lidAtu??'–'}</td><td>${dBR(c.leit)}</td><td>${brl(c.agua)}</td><td>${brl(c.esgoto)}</td><td>${brl(c.serv)}</td>${acoes(c)}</tr>`}).join('')}</tbody><tfoot><tr><td class="l">Ano</td><td></td><td>${brl(tt)}</td><td></td><td>${fx(soma(cs,c=>c.m3),0)}</td><td colspan="6"></td></tr></tfoot></table></div>`,'wide')}</div>` }
 
+/* ---------- consumo por dia: rateia cada conta pelos dias entre as leituras ---------- */
+const DIA=864e5, nD=s=>Math.round(Date.parse(s+'T00:00:00Z')/DIA), sD=n=>new Date(n*DIA).toISOString().slice(0,10), dm=n=>dBR(sD(n)).slice(0,5);
+const PORDIA={energia:{nome:'Energia',de:c=>c.med??c.fat,un:'kWh',d:0,dia:v=>fx(v,1)+'\u00a0kWh',nota:'Pelo consumo medido no relógio, não pelo mínimo cobrado.'},
+  condominio:{nome:'Água quente',cor:'var(--c3)',de:c=>c.m3,un:'m³',d:2,dia:v=>fx(v*1000,0)+'\u00a0L',nota:'O boleto não traz a data da leitura: vale o mês de exercício onde ela não foi digitada.'},
+  gas:{nome:'Gás',cor:'var(--c4)',de:c=>c.kg,un:'kg',d:3,dia:v=>fx(v,3)+'\u00a0kg'},
+  agua:{nome:'Água dos pais',de:c=>c.m3,un:'m³',d:0,dia:v=>fx(v*1000,0)+'\u00a0L'}};
+/* Período de cada conta: do dia seguinte à leitura anterior até a leitura atual. Sem data impressa, tenta pela conta
+   vizinha (a leitura dela mais ou menos os dias); sem isso, usa o mês de exercício. Com data digitada e sem a leitura
+   anterior, o começo é estimado em um mês antes. */
+function periodos(t){
+  const de=PORDIA[t].de, l=contas.filter(c=>c.tipo===t&&de(c)!=null).sort((a,b)=>a.ref<b.ref?-1:1).map(c=>({c,q:de(c),dias:c.dias||null,fim:/^\d{4}-\d\d-\d\d$/.test(c.leit||'')?nD(c.leit):null,calc:false}));
+  const mes=r=>+r.slice(0,4)*12+ +r.slice(5,7), viz=(a,b)=>a&&b&&mes(b.c.ref)-mes(a.c.ref)===1;
+  l.forEach((p,i)=>{const a=l[i-1]; if(p.fim==null&&p.dias&&viz(a,p)&&a.fim!=null){p.fim=a.fim+p.dias;p.calc=true}});
+  for(let i=l.length-2;i>=0;i--){const p=l[i],b=l[i+1]; if(p.fim==null&&viz(p,b)&&b.fim!=null&&b.dias){p.fim=b.fim-b.dias;p.calc=true}}
+  l.forEach((p,i)=>{const a=l[i-1]; let est=false; if(p.fim!=null&&!p.dias){ if(viz(a,p)&&a.lida&&p.fim>a.fim)p.dias=p.fim-a.fim; else{const x=new Date(p.fim*DIA),u=new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth(),0)); u.setUTCDate(Math.min(x.getUTCDate(),u.getUTCDate())); p.dias=p.fim-Math.round(u/DIA); est=true} }
+    if(p.fim!=null&&p.dias>0){p.lida=true;p.ini=p.fim-p.dias+1;p.base=p.calc?'leitura (calculada)':est?'leitura (início estimado)':'leitura'}
+    else{const [y,m]=p.c.ref.split('-').map(Number); p.ini=Math.round(Date.UTC(y,m-1,1)/DIA);p.fim=Math.round(Date.UTC(y,m,0)/DIA);p.dias=p.fim-p.ini+1;p.base='mês de exercício'}
+    p.v=p.q/p.dias});
+  return l }
+function pintarDia(el,o){
+  const W=Math.max(el.clientWidth,260),H=210,mL=o.mL,mR=8,mT=20,mB=26,a0=nD(ano+'-01-01'),n=nD((+ano+1)+'-01-01')-a0,hi=Math.max(...o.ps.map(p=>p.v))*o.esc||1,st=passo(hi/4),T=Math.ceil(hi/st-1e-9)*st;
+  const X=d=>mL+(d-a0)/n*(W-mL-mR),Y=v=>mT+(T-v)/T*(H-mT-mB); let s='';
+  for(let v=0;v<=T+1e-9;v+=st)s+=`<line x1="${mL}" x2="${W-mR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--${v?'line':'axis'})"/><text x="${mL-8}" y="${Y(v)+4}" text-anchor="end">${v.toLocaleString('pt-BR',{maximumFractionDigits:2})}</text>`;
+  o.ps.forEach((p,i)=>{const x=X(Math.max(p.ini,a0)),w=Math.max(1,X(Math.min(p.fim+1,a0+n))-x-2),y=Y(p.v*o.esc); s+=`<rect x="${x}" y="${y}" width="${w}" height="${Math.max(0,Y(0)-y)}" rx="${Math.min(3,w/2)}" fill="${o.cor}"/><rect class="hit" data-i="${i}" x="${x-1}" y="${mT}" width="${w+2}" height="${H-mT-mB}" tabindex="0" role="img" aria-label="${dBR(sD(p.ini))} a ${dBR(sD(p.fim))}: ${o.dia(p.v)} por dia"/>`});
+  MES.forEach((m,i)=>{const c=nD(`${ano}-${String(i+1).padStart(2,'0')}-15`); s+=`<text x="${X(c)}" y="${H-6}" text-anchor="middle">${(W-mL-mR)/12<30?m[0].toUpperCase():m}</text>`});
+  s+=`<line x1="${mL}" x2="${W-mR}" y1="${Y(o.med*o.esc)}" y2="${Y(o.med*o.esc)}" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-mR}" y="12" text-anchor="end"><tspan style="letter-spacing:1px">- - -</tspan> média ${o.dia(o.med)}</text>`;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="group" aria-label="${esc(o.desc)}">${s}</svg>`;
+  const tira=()=>el.querySelector('.tip')?.remove(), mostra=e=>{const i=e.target.dataset.i; if(i==null)return; tira(); const p=o.ps[i],d=document.createElement('div'); d.className='tip';
+    d.innerHTML=`<b>${dBR(sD(p.ini))} a ${dBR(sD(p.fim))}</b><div><span>Por dia</span><b>${o.dia(p.v)}</b></div><div><span>Total</span><b>${fx(p.q,o.d)} ${o.un}</b></div><div><span>Dias</span><b>${p.dias}</b></div><div class="mut">Pela ${p.base.replace(/^mês/,'conta do mês')}</div>`;
+    el.append(d); const x=+e.target.getAttribute('x')*el.clientWidth/W; d.style.left=Math.max(0,Math.min(x,el.clientWidth-d.offsetWidth))+'px'; d.style.top='16px'};
+  el.onpointerover=mostra; el.onfocusin=mostra; el.onpointerleave=tira; el.onfocusout=tira }
+/* data da leitura digitada na própria tabela */
+const abertasDia=new Set(); let tLeit;
+function gravarLeit(el){ clearTimeout(tLeit); const k=el.dataset.leit,v=el.value,c0=contas.find(c=>id(c)===k); if(!c0||(c0.leit||'')===v||(!v&&el.validity?.badInput))return;
+  if(v){ const n=nD(v),[y,m]=c0.ref.split('-').map(Number),irmas=contas.filter(c=>c.tipo===c0.tipo&&c!==c0&&c.leit), nega=t=>{avisar(t);el.value=c0.leit||''};
+    if(n<Date.UTC(y,m-1,1)/DIA-45||n>Date.UTC(y,m,0)/DIA+45)return nega(`${dBR(v)} fica longe demais de ${mesTxt(c0.ref)}. Confira a data.`);
+    const er=irmas.find(c=>c.ref<c0.ref?nD(c.leit)>=n:nD(c.leit)<=n); if(er)return nega(`A leitura de ${mesTxt(er.ref)} foi em ${dBR(er.leit)}. Esta precisa ser ${er.ref<c0.ref?'depois':'antes'}.`) }
+  const c=structuredClone(c0),foco=document.activeElement===el; if(v)c.leit=v; else delete c.leit; porConta(c); gravarMem(); avisar(v?`Leitura de ${mesTxt(c.ref)}: ${dBR(v)}.`:`Data de ${mesTxt(c.ref)} apagada.`);
+  if(foco)[...document.querySelectorAll('[data-leit]')].find(x=>x.dataset.leit===k)?.focus({preventScroll:true}) }
+$('#main').addEventListener('change',e=>{if(e.target.dataset.leit){clearTimeout(tLeit);const el=e.target;tLeit=setTimeout(()=>el.isConnected&&gravarLeit(el),1200)}});
+$('#main').addEventListener('focusout',e=>{if(e.target.dataset.leit&&e.target.isConnected){const el=e.target,vai=e.relatedTarget?.dataset?.leit;setTimeout(()=>{if(!el.isConnected)return;gravarLeit(el);if(vai)[...document.querySelectorAll('[data-leit]')].find(x=>x.dataset.leit===vai)?.focus({preventScroll:true})})}});
+$('#main').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.leit)gravarLeit(e.target)});
+$('#main').addEventListener('toggle',e=>{const t=e.target.dataset?.dia;if(t)e.target.open?abertasDia.add(t):abertasDia.delete(t)},true);
+function vDia(){
+  const a0=nD(ano+'-01-01'),a1=nD(ano+'-12-31'), T=Object.entries(PORDIA).map(([t,o])=>{const ps=periodos(t).filter(p=>p.fim>=a0&&p.ini<=a1); if(!ps.length)return null;
+    const dias=new Map(); ps.forEach(p=>{for(let d=Math.max(p.ini,a0);d<=Math.min(p.fim,a1);d++)dias.set(d,p.v)});
+    const mes=MES.map(()=>({q:0,n:0})); dias.forEach((v,d)=>{const m=mes[new Date(d*DIA).getUTCMonth()]; m.q+=v; m.n++}); let s=0; dias.forEach(v=>s+=v);
+    return {t,...o,cor:o.cor||COR[t],ps,mes,med:s/dias.size}}).filter(Boolean);
+  if(!T.length)return vazio('consumo');
+  const dm1=MES.map((_,i)=>new Date(Date.UTC(+ano,i+1,0)).getUTCDate());
+  return `<div class="grid"><div class="card wide kpis">${T.map(o=>kpi(o.nome,o.dia(o.med),'por dia, na média de '+ano)).join('')}</div>
+  ${T.map(o=>{const mx=o.ps.reduce((m,p)=>p.v>m.v?p:m),mn=o.ps.reduce((m,p)=>p.v<m.v?p:m),esc1=o.un==='m³'?1000:1;
+    return card(o.nome+' por dia',`${o.un==='m³'?'Litros':o.un} por dia. Cada barra vai de uma leitura à outra.${o.nota?' '+o.nota:''}`,
+    graf({dias:true,ps:o.ps,cor:o.cor,esc:esc1,dia:o.dia,un:o.un,d:o.d,med:o.med,mL:o.t==='gas'?40:36,desc:o.nome+' por dia ao longo do ano',series:[]})
+    +(o.ps.length>1?`<p class="sm" style="margin-top:8px">Maior: <b>${o.dia(mx.v)}</b> por dia, de ${dm(mx.ini)} a ${dm(mx.fim)}. Menor: <b>${o.dia(mn.v)}</b>, de ${dm(mn.ini)} a ${dm(mn.fim)}.</p>`:'')
+    +`<details class="sm" data-dia="${o.t}" ${abertasDia.has(o.t)?'open':''} style="margin-top:8px"><summary class="mut">Ver conta a conta e digitar a data da leitura</summary><div class="tw"><table><thead><tr><th class="l">Referência</th><th class="l">Data da leitura</th><th>De</th><th>Até</th><th>Dias</th><th>${o.un}</th><th>Por dia</th><th class="l">Base</th></tr></thead><tbody>${o.ps.map(p=>`<tr><td class="l">${mesTxt(p.c.ref)}</td><td class="l"><input type="date" class="dt" data-leit="${esc(id(p.c))}" value="${esc(p.c.leit||'')}" aria-label="Data da leitura de ${mesTxt(p.c.ref)}, ${o.nome}"></td><td>${dBR(sD(p.ini))}</td><td>${dBR(sD(p.fim))}</td><td>${p.dias}</td><td>${fx(p.q,o.d)}</td><td><b>${o.dia(p.v)}</b></td><td class="l">${p.base}</td></tr>`).join('')}</tbody></table></div></details>`)}).join('')}
+  ${card('Consumo rateado em cada mês','O consumo de cada dia somado do dia 1º ao último dia do mês. Assim os meses ficam comparáveis, seja qual for o dia da leitura.',`<div class="tw"><table><thead><tr><th class="l">Mês</th>${T.map(o=>`<th>${o.nome} (${o.un})</th>`).join('')}</tr></thead><tbody>${MES.map((m,i)=>T.some(o=>o.mes[i].n)?`<tr><td class="l">${m}/${ano}</td>${T.map(o=>{const x=o.mes[i];return `<td>${x.n?fx(x.q,o.t==='gas'?2:o.t==='energia'?0:1)+(x.n<dm1[i]?` <span class="flag">${x.n} de ${dm1[i]} dias</span>`:''):'–'}</td>`}).join('')}</tr>`:'').join('')}</tbody></table></div>`,'wide')}</div>` }
+
 /* ---------- navegação ---------- */
-const ABAS={casa:['Casa',vCasa],condominio:['Condomínio',vCond],energia:['Energia',vEner],gas:['Gás',vGas],pais:['Pais',vPais],importar:['Importar',null]};
+const ABAS={casa:['Casa',vCasa],condominio:['Condomínio',vCond],energia:['Energia',vEner],gas:['Gás',vGas],pais:['Pais',vPais],dia:['Por dia',vDia],importar:['Importar',null]};
 $('nav').innerHTML=Object.entries(ABAS).map(([k,[t]])=>`<button role="tab" data-aba="${k}">${t}</button>`).join('');
 function desenhar(){
   const anos=[...new Set(contas.map(c=>mesDe(c).slice(0,4)))].sort(); if(!anos.includes(ano))ano=[...new Set(contas.map(c=>c.ref.slice(0,4)))].sort().at(-1)||anos.at(-1)||String(new Date().getFullYear()); if(!anos.length)anos.push(ano);
   $('#f-ano').innerHTML=anos.map(a=>`<option ${a===ano?'selected':''}>${a}</option>`).join('');
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.aba===aba));
-  const im=aba==='importar',ps=aba==='pais'; $('#imp').hidden=!im; $('#imp-p').hidden=!ps; $('#conf').hidden=!im&&!ps; if(ps)$('#imp-p').innerHTML=zonaH('agua',ZP.agua); $('#main').hidden=im; $('#filt').hidden=im;
+  const im=aba==='importar',ps=aba==='pais'; $('#imp').hidden=!im; $('#imp-p').hidden=!ps; $('#conf').hidden=!im&&!ps; if(ps)$('#imp-p').innerHTML=zonaH('agua',ZP.agua); $('#main').hidden=im; $('#filt').hidden=im; $('#f-base').parentElement.hidden=aba==='dia';
   $('#pend').hidden=!(mem.sujo&&contas.length);
   $('#sub').textContent=(n=>`${contas.length-n} contas da casa${n?` e ${n} dos pais`:''} · versão ${VERSAO}`)(contas.filter(c=>c.tipo==='agua').length);
   filaG=[]; if(im)desZonas(); else{ $('#main').innerHTML=!contas.length&&!ps?INICIO:ABAS[aba][1](); pintarTudo() } }
@@ -247,19 +305,21 @@ async function lerPdf(arq,diz){
   await d.destroy?.(); const r=Leitor.ler(its,W); if(usou)r.avisos.unshift('Lido por OCR: compare os números com o PDF antes de gravar.'); r.ocr=usou; return r }
 /* Pula o que é anterior a ANO_INICIAL, o que já está lançado com o mesmo valor e as vias repetidas. Na pasta entra de tudo, então pula também os PDFs que não são conta. */
 const jaTem=c=>contas.some(x=>id(x)===id(c)&&x.total===c.total&&(x.venc||!c.venc)), repetida=c=>revs.some(r=>id(r.conta)===id(c)&&r.conta.total===c.total);
+const COMPLETA=['leit','dias','prox','venc','lidAnt','lidAtu'];
+function completar(c){ const v=contas.find(x=>id(x)===id(c)),k=COMPLETA.filter(k=>c[k]!=null&&v[k]==null); if(!k.length)return false; const n=structuredClone(v); k.forEach(k=>n[k]=c[k]); porConta(n); return true }
 let lendo=false,parar=false; $('#b-parar').onclick=()=>{parar=true;$('#b-parar').disabled=true};
 async function receber(fs,zona,pasta){ if(lendo)return avisar('Espere terminar a leitura atual.'); if(fs.length===1&&/\.(json|html)$/i.test(fs[0].name))return carregar(fs[0]); fs=[...fs].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf'); if(!fs.length)return avisar(pasta?'Não há PDF nessa pasta.':'Nenhum PDF nessa seleção.');
   if(pasta&&fs.length>60&&!confirm(`A pasta tem ${fs.length} PDFs. Ler todos pode demorar. Continuar?`))return;
-  lendo=true; parar=false; const pula={ja:0,rep:0,nao:[],ant:[]}; let lidos=0; $('#b-parar').hidden=fs.length<2; $('#b-parar').disabled=false; $('#pulados').innerHTML='';
+  lendo=true; parar=false; const pula={ja:0,rep:0,nao:[],ant:[]}; let lidos=0,comp=0; $('#b-parar').hidden=fs.length<2; $('#b-parar').disabled=false; $('#pulados').innerHTML='';
   try{
   irPara(zona==='agua'||aba==='pais'?'pais':'importar'); const diz=t=>$('#prog').textContent=t; let ok=0;
   for(const [i,f] of fs.entries()){ if(parar)break; lidos++; diz(`Lendo ${i+1} de ${fs.length}: ${f.name}`);
     try{ const r=await lerPdf(f,diz); const c=r.conta; if(pasta&&c.tipo==='outra'&&!(r.prova&&c.total>0)){pula.nao.push(f.name);continue}
       if(/^\d{4}-\d\d$/.test(c.ref||'')&&c.ref.slice(0,4)<ANO_INICIAL){pula.ant.push(`${f.name} (${nomeZ(c.tipo)}, ${mesTxt(c.ref)})`);continue}
-      if(c.ref&&c.total>0&&(c.tipo!=='outra'||c.nome)){ if(jaTem(c)){pula.ja++;continue} if(repetida(c)){pula.rep++;continue} }
+      if(c.ref&&c.total>0&&(c.tipo!=='outra'||c.nome)){ if(jaTem(c)){pula.ja++;if(completar(c))comp++;continue} if(repetida(c)){pula.rep++;continue} }
       if(zona&&r.conta.tipo!==zona){ if(r.conta.tipo==='outra'){r.conta.tipo=zona;delete r.conta.nome;r.avisos.push(`Não reconheci o modelo desta conta de ${nomeZ(zona)}. Complete os campos que faltam.`)} else r.avisos.push(`Você soltou em ${nomeZ(zona)}, mas o PDF é de ${nomeZ(r.conta.tipo)}. Vai ser gravado em ${nomeZ(r.conta.tipo)}${zona==='agua'?', junto das contas da casa':''}.`) } novaRev({...r,arq:f.name}); ok++ }catch(e){ console.error(e); if(pasta){pula.nao.push(f.name);continue} novaRev({conta:zona?{tipo:zona}:{tipo:'outra',nome:''},avisos:['Não consegui abrir este PDF ('+(e?.message||e)+'). Dá para preencher à mão.'],arq:f.name}) } }
   { const falhou=lidos-ok-pula.ja-pula.rep-pula.ant.length, n=(q,s,p)=>q?`${q} ${q>1?p:s}`:'', x=[n(pula.ja,'já lançada','já lançadas'),n(pula.rep,'via repetida','vias repetidas'),n(pula.ant.length,'anterior a '+ANO_INICIAL,'anteriores a '+ANO_INICIAL),n(pula.nao.length,'PDF que não reconheci como conta','PDFs que não reconheci como conta')].filter(Boolean);
-    diz(`${parar?`Leitura parada em ${lidos} de ${fs.length} PDFs`:`${fs.length} ${fs.length>1?'PDFs lidos':'PDF lido'}${pasta?' na pasta':''}`}: ${ok?`${ok} ${pasta?(ok>1?'contas novas':'conta nova'):`${ok>1?'contas':'conta'} para conferir`}. Confira e grave.`:'nenhuma conta nova.'}${!pasta&&falhou?` ${falhou} não ${falhou>1?'abriram':'abriu'}: veja abaixo.`:''}${x.length?` Pulei ${lista(x)}.`:''}`);
+    diz(`${parar?`Leitura parada em ${lidos} de ${fs.length} PDFs`:`${fs.length} ${fs.length>1?'PDFs lidos':'PDF lido'}${pasta?' na pasta':''}`}: ${ok?`${ok} ${pasta?(ok>1?'contas novas':'conta nova'):`${ok>1?'contas':'conta'} para conferir`}. Confira e grave.`:'nenhuma conta nova.'}${!pasta&&falhou?` ${falhou} não ${falhou>1?'abriram':'abriu'}: veja abaixo.`:''}${x.length?` Pulei ${lista(x)}.`:''}${comp?` Completei a data da leitura em ${comp} ${comp>1?'delas':'que já estava lançada'}.`:''}`); if(comp)gravarMem();
     $('#pulados').innerHTML=[['não reconhecidos',pula.nao],['anteriores a '+ANO_INICIAL,pula.ant]].map(([t,l])=>l.length?`<details class="mut sm" style="margin-bottom:12px"><summary>Ver os PDFs ${t}</summary><ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:'').join('') }
   }finally{ lendo=false; $('#b-parar').hidden=true } }
 /* pasta: pelo botão, onde o navegador permite, ou arrastada no computador */
@@ -276,9 +336,9 @@ const mqE=matchMedia('(prefers-color-scheme:dark)'), raiz=document.documentEleme
 $('#b-tema').onclick=()=>{raiz.dataset.tema=escuro()?'claro':'escuro';try{localStorage.setItem('contas-tema',raiz.dataset.tema)}catch{}rotTema()}; mqE.onchange=rotTema; rotTema();
 
 /* ---------- conferência ---------- */
-const CAMPOS={condominio:[['taxa','Taxa'],['agua','Água quente (R$)'],['m3','Água quente (m³)'],['fundo','Fundo de reserva'],['outros','Outros'],['lidAnt','Leitura anterior'],['lidAtu','Leitura atual']],
- energia:[['fat','Faturado (kWh)',0],['med','Medido (kWh)',0],['dias','Dias',0],['energia','Energia e uso (R$)'],['bandeira','Bandeira (R$)'],['cip','Iluminação pública'],['itaipu','Bônus Itaipu (negativo)'],['outros','Outros'],['band','Cor da bandeira','t'],['obs','Observação','t']],gas:[['kg','Consumo (kg)',3],['m3','Consumo (m³)',3],['preco','Preço do kg',3],['dias','Dias',0],['lidAnt','Leitura anterior',3],['lidAtu','Leitura atual',3],['outros','Outros'],['obs','Observação','t']],outra:[],
- agua:[['m3','Consumo (m³)',0],['lidAnt','Leitura anterior',0],['lidAtu','Leitura atual',0],['leit','Data da leitura','d'],['prox','Próxima leitura','d'],['agua','Água (R$)'],['esgoto','Esgoto (R$)'],['serv','Serviços (R$)'],['obs','Observação','t']]};
+const CAMPOS={condominio:[['taxa','Taxa'],['agua','Água quente (R$)'],['m3','Água quente (m³)'],['fundo','Fundo de reserva'],['outros','Outros'],['lidAnt','Leitura anterior'],['lidAtu','Leitura atual'],['leit','Data da leitura','d'],['dias','Dias',0]],
+ energia:[['fat','Faturado (kWh)',0],['med','Medido (kWh)',0],['leit','Data da leitura','d'],['dias','Dias',0],['energia','Energia e uso (R$)'],['bandeira','Bandeira (R$)'],['cip','Iluminação pública'],['itaipu','Bônus Itaipu (negativo)'],['outros','Outros'],['band','Cor da bandeira','t'],['obs','Observação','t']],gas:[['kg','Consumo (kg)',3],['m3','Consumo (m³)',3],['preco','Preço do kg',3],['leit','Data da leitura','d'],['dias','Dias',0],['lidAnt','Leitura anterior',3],['lidAtu','Leitura atual',3],['outros','Outros'],['obs','Observação','t']],outra:[],
+ agua:[['m3','Consumo (m³)',0],['lidAnt','Leitura anterior',0],['lidAtu','Leitura atual',0],['leit','Data da leitura','d'],['dias','Dias',0],['prox','Próxima leitura','d'],['agua','Água (R$)'],['esgoto','Esgoto (R$)'],['serv','Serviços (R$)'],['obs','Observação','t']]};
 const ZONAS={condominio:['Condomínio','Boleto da administradora'],energia:['Luz','Fatura da Copel'],gas:['Gás','Conta da Ultragaz']};
 const ZP={agua:['Água dos pais','Fatura da Sanepar']}, nomeZ=t=>(ZONAS[t]||ZP[t]||[TIPOS[t]])[0];
 function desZonas(){ $('#zonas').innerHTML=Object.entries(ZONAS).map(([t,z])=>zonaH(t,z)).join('') }
@@ -311,7 +371,7 @@ $('#revs').oninput=e=>{ const r=daRev(e),k=e.target.dataset.c; if(!r||!k)return;
   if(k==='tipo'){desRevs();document.querySelector(`[data-k="${r.k}"] [data-c="tipo"]`)?.focus();return}
   const el=e.target.closest('.rev'),{a,f}=checar(r); el.querySelector('.avs').innerHTML=htmlAv(a,f); el.classList.toggle('at',!!(a.length||f.length)); el.querySelector('.okl')?.toggleAttribute('hidden',k==='total');
   el.querySelectorAll('input').forEach(i=>f.includes(FALTA[i.dataset.c])?i.setAttribute('aria-invalid','true'):i.removeAttribute('aria-invalid')) };
-function gravar(rs){ rs.forEach(r=>{const c=r.conta; if(c.tipo==='gas'&&contas.some(x=>id(x)===id(c)&&x.pago&&x.total===c.total))c.pago=true; if(c.tipo==='agua'){const v=contas.find(x=>id(x)===id(c)&&x.total===c.total); if(v?.pago!=null)c.pago??=v.pago; if(v?.pagoEm&&c.pago)c.pagoEm=v.pagoEm} if(c.tipo!=='condominio')delete c.orc; else if(!c.orc){const v=contas.find(x=>id(x)===id(c));if(v?.orc&&v.taxa===c.taxa)c.orc=v.orc} porConta(c,r.antigo); revs=revs.filter(x=>x!==r)}); ano=rs.at(-1).conta.ref.slice(0,4); desRevs(); gravarMem(); avisar(rs.length>1?`${rs.length} contas gravadas.`:`${TIPOS[rs[0].conta.tipo]} de ${mesTxt(rs[0].conta.ref)} gravada.`) }
+function gravar(rs){ rs.forEach(r=>{const c=r.conta,an=contas.find(x=>id(x)===id(c)); if(an){if(an.leit)c.leit??=an.leit;if(an.dias)c.dias??=an.dias} if(c.tipo==='gas'&&contas.some(x=>id(x)===id(c)&&x.pago&&x.total===c.total))c.pago=true; if(c.tipo==='agua'){const v=contas.find(x=>id(x)===id(c)&&x.total===c.total); if(v?.pago!=null)c.pago??=v.pago; if(v?.pagoEm&&c.pago)c.pagoEm=v.pagoEm} if(c.tipo!=='condominio')delete c.orc; else if(!c.orc){const v=contas.find(x=>id(x)===id(c));if(v?.orc&&v.taxa===c.taxa)c.orc=v.orc} porConta(c,r.antigo); revs=revs.filter(x=>x!==r)}); ano=rs.at(-1).conta.ref.slice(0,4); desRevs(); gravarMem(); avisar(rs.length>1?`${rs.length} contas gravadas.`:`${TIPOS[rs[0].conta.tipo]} de ${mesTxt(rs[0].conta.ref)} gravada.`) }
 $('#revs').onclick=e=>{ const r=daRev(e); if(!r)return; if(e.target.matches('[data-d]')){revs=revs.filter(x=>x!==r);desRevs()}
   if(e.target.matches('[data-g]')){const {f}=checar(r); if(f.length)return avisar('Falta preencher: '+lista(f)+'.'); gravar([r]); if(!revs.length&&r.antigo)irPara({outra:'casa',agua:'pais'}[r.conta.tipo]||r.conta.tipo)} };
 $('#b-todas').onclick=()=>{ const l=revs.filter(r=>{const {a,f}=checar(r);return !a.length&&!f.length}); if(!l.length)return avisar('Todas têm aviso. Confira e grave uma a uma.'); gravar(l) };

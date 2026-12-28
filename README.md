@@ -8,7 +8,8 @@ Aplicativo para acompanhar condomínio, luz, gás e água mês a mês. Lê os PD
 1. Abra o endereço do aplicativo e instale: no Android, menu do Chrome > **Instalar aplicativo**; no iPhone, Safari > Compartilhar > **Adicionar à Tela de Início**.
 2. Toque em **Carregar dados** e escolha o backup `.json` (ou uma versão antiga em `.html`).
 3. Conta nova: **Importar PDF**, um arquivo, vários ou uma **pasta inteira**. São puladas as contas já lançadas com o mesmo valor e as anteriores a 2026 (`ANO_INICIAL` no `app.js`). No Android também dá para compartilhar o PDF direto para o aplicativo.
-4. Depois de gravar, toque em **Salvar backup**. Limpar os dados do navegador apaga as contas; o backup recupera.
+4. Aba **Por dia**: consumo rateado pelos dias entre as leituras. Sem data de leitura, vale o mês de exercício; a data pode ser digitada em "Ver conta a conta".
+5. Depois de gravar, toque em **Salvar backup**. Limpar os dados do navegador apaga as contas; o backup recupera.
 
 ## Arquivos
 - `index.html`, `app.js`: telas e gráficos

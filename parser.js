@@ -72,7 +72,7 @@ function energia(txt,L){
   for(const l of L){ const q=l.t.match(/kWh.*?(?<![\d,.])(\d{1,6})\s+(\d{1,6})\s+(\d+(?:,\d+)?)\s+(\d{1,5})\s*$/i);
     if(q&&Math.abs(Math.abs(q[2]-q[1])*num(q[3])-q[4])<1.5){c.med=+q[4];break} }
   if(c.med==null&&c.fat!=null){c.med=c.fat;av.push('Não achei a leitura do medidor; repeti o consumo faturado. Confira.')}
-  m=txt.match(/(\d\d)\/(\d\d)\/(\d{4})\s+(\d\d)\/(\d\d)\/(\d{4})\s+(\d{2})(?!\d)/); if(m&&+m[7]>=15&&+m[7]<=60)c.dias=+m[7];
+  m=txt.match(/(\d\d)\/(\d\d)\/(\d{4})\s+(\d\d)\/(\d\d)\/(\d{4})\s+(\d{2})(?!\d)/); if(m&&+m[7]>=15&&+m[7]<=60){c.dias=+m[7];c.leit=iso(m[4],m[5],m[6])}
   m=txt.match(/\b(mono|bi|tri)f[aá]sic/i); if(m)c.lig=m[1].toLowerCase()+'fásica';
   c.band=[...new Set((txt.match(/VERDE|AMARELA|VERMELHA/gi)||[]).map(s=>s[0].toUpperCase()+s.slice(1).toLowerCase()))].join(' + ')||(c.bandeira?'':'Verde');
   if(c.total!=null&&c.energia!=null)c.outros=r2(c.total-c.energia-c.bandeira-c.cip-c.itaipu); else c.outros=0;
@@ -87,7 +87,7 @@ function gas(txt){
     if(m[1]!==m[3]||m[2]!==m[4]){c.obs=`Impressa como ${m[3]}/${m[4]}, emitida em ${m[1]}/${m[2]}`;av.push(c.obs+'. Usei o mês da emissão.')} }
   if(/BOLETO PAGO/i.test(txt))c.pago=true;
   const h=[...txt.matchAll(/(\d\d)\/(\d\d)\/(\d{4})\s+(\d+,\d{3})\s+(\d+,\d{3})\s+(\d+,\d{3})\s+(\d+,\d{3})/g)].map(x=>({d:iso(x[1],x[2],x[3]),a:dec(x[4]),b:dec(x[5]),m3:dec(x[6]),kg:dec(x[7])})).sort((a,b)=>a.d<b.d?1:-1);
-  if(h[0]){ c.lidAnt=h[0].a;c.lidAtu=h[0].b;c.m3=h[0].m3;c.kg=h[0].kg;
+  if(h[0]){ c.leit=h[0].d;c.lidAnt=h[0].a;c.lidAtu=h[0].b;c.m3=h[0].m3;c.kg=h[0].kg;
     if(c.ref){ const [y,k]=c.ref.split('-').map(Number); c.hist=Object.fromEntries(h.slice(1).map((x,i)=>[new Date(Date.UTC(y,k-2-i,1)).toISOString().slice(0,7),x.kg])) } }
   else av.push('Não consegui ler o histórico de consumo.');
   m=txt.match(/(?<![\d.,])(\d[.,]\d{1,3})\s+(\d{1,3}[.,]\d{2,4})\s+\d+[.,]\d{3}\s+\d+[.,]\d{3}/); if(m)c.preco=dec(m[2]);

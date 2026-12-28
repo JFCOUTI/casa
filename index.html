@@ -77,6 +77,7 @@ tr.cat button{border:0;background:none;padding:0;min-height:24px;font-weight:600
 .form label{font-size:13px;color:var(--mut);display:block}
 .form input,.form select{display:block;width:100%;margin-top:3px;padding:8px;border:1px solid var(--axis);border-radius:8px;background:var(--bg);color:var(--ink);font-size:15px}
 .form input[aria-invalid=true]{border-color:var(--bad)}
+.dt{padding:4px 6px;border:1px solid var(--axis);border-radius:8px;background:var(--bg);min-height:34px}
 .av{background:var(--warnbg);color:var(--warnink);border-radius:8px;padding:8px 12px;margin:10px 0 0;font-size:13.5px}
 .av ul{margin:0;padding-left:18px}
 .okl{color:var(--ok);font-size:13.5px}
@@ -87,7 +88,7 @@ pre{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;backgroun
 @media(max-width:600px){header .acts{display:grid;grid-template-columns:repeat(3,1fr);width:100%}header .acts button{padding:8px 4px;font-size:14px}#b-imp{display:none}
 .wrap{padding-top:calc(16px + env(safe-area-inset-top))}nav{margin-top:12px}.filt select{padding:6px 4px}.filt{gap:8px 12px;font-size:14px}
 .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px;align-items:start}.kpi.hero{grid-column:1/-1}.kpi b{font-size:20px}
-.tw td.l:first-child,.tw th.l:first-child{position:sticky;left:0;background:var(--card);z-index:1;max-width:44vw;white-space:normal}}
+.tw table{border-collapse:separate;border-spacing:0}.tw td.l:first-child,.tw th.l:first-child{position:sticky;left:0;background:var(--card);z-index:1;max-width:44vw;white-space:normal}}
 [hidden]{display:none!important}
 @media print{nav,.acts,.filt,.pend,.drop,button.lnk{display:none!important}.card{break-inside:avoid}}
 </style>
