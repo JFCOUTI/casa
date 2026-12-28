@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <title>Contas da casa</title>
@@ -18,7 +18,7 @@
 :root[data-tema=escuro]{color-scheme:dark;--bg:#0b0b0b;--card:#191919;--ink:#efefef;--mut:#a3a3a3;--line:#303030;--axis:#474747;--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--soft:#15263a;--warnbg:#33270c;--warnink:#f5d58a;--bad:#ff8a80;--ok:#53c556;--btn:#2370cd}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:1120px;margin:0 auto;padding:24px 16px 56px}
+.wrap{max-width:1120px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(56px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
 header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
 h1{font-size:28px;line-height:1.2;margin:0}h2{font-size:17px;margin:0}h3{font-size:15px;margin:0}
 p{margin:0}.mut{color:var(--mut)}.sm{font-size:13px}
@@ -67,6 +67,7 @@ tr.cat button{border:0;background:none;padding:0;min-height:24px;font-weight:600
 #imp-p .chips{max-width:520px}@media(min-width:840px){#imp-p .chips{grid-template-columns:repeat(12,1fr);max-width:none}}
 .chips{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;width:100%;margin:6px 0 0;padding:0;list-style:none}
 .chips li{font-size:12.5px;padding:3px 0;border-radius:6px;border:1px dashed var(--axis);color:var(--mut)}
+.chips li.vem{border-color:transparent}
 .chips li.tem{border:1px solid transparent;background:var(--soft);color:var(--ink)}
 .mini{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;text-align:left;padding:16px 18px}.mini .acts{margin:0!important}
 .drop h2{margin-bottom:4px}.drop .acts{justify-content:center;margin-top:14px}
@@ -83,6 +84,10 @@ pre{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;backgroun
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:9;max-width:92vw}
 .pend{background:var(--soft);border-radius:10px;padding:10px 14px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 .so{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:600px){header .acts{display:grid;grid-template-columns:repeat(3,1fr);width:100%}header .acts button{padding:8px 4px;font-size:14px}#b-imp{display:none}
+.wrap{padding-top:calc(16px + env(safe-area-inset-top))}nav{margin-top:12px}.filt select{padding:6px 4px}.filt{gap:8px 12px;font-size:14px}
+.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px;align-items:start}.kpi.hero{grid-column:1/-1}.kpi b{font-size:20px}
+.tw td.l:first-child,.tw th.l:first-child{position:sticky;left:0;background:var(--card);z-index:1;max-width:44vw;white-space:normal}}
 [hidden]{display:none!important}
 @media print{nav,.acts,.filt,.pend,.drop,button.lnk{display:none!important}.card{break-inside:avoid}}
 </style>

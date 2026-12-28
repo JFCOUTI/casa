@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), {num,r2}=Leitor;
-const ANO_INICIAL='2026', VERSAO='14', CHAVE='casa-app-dados';
+const ANO_INICIAL='2026', VERSAO='15', CHAVE='casa-app-dados';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
@@ -54,12 +54,15 @@ let larg=0; new ResizeObserver(()=>{if(innerWidth!==larg){larg=innerWidth;pintar
 
 /* ---------- seleção ---------- */
 const mesDe=c=>(base==='venc'&&c.venc?c.venc:c.ref).slice(0,7);
+const hojeMes=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}, passou=i=>ano+'-'+String(i+1).padStart(2,'0')<hojeMes();
 const doAno=t=>contas.filter(c=>(!t||c.tipo===t)&&mesDe(c).slice(0,4)===ano);
 const serie=(cs,f)=>MES.map((_,i)=>{const x=cs.filter(c=>+mesDe(c).slice(5)===i+1); return x.length?r2(x.reduce((s,c)=>s+(f(c)||0),0)):null});
 const kpi=(t,v,s='',h='')=>`<div class="kpi ${h}"><span class="mut sm">${t}</span><b>${v}</b><span class="mut sm">${s}</span></div>`;
 const card=(t,n,c,w='')=>`<div class="card ${w}"><h2>${t}</h2>${n?`<p class="mut sm">${n}</p>`:''}${c}</div>`;
 const pts=a=>a.length?`<ul class="pts">${a.map(([t,x])=>`<li><b>${t}</b> ${x}</li>`).join('')}</ul>`:'<p class="mut">Nada fora do comum neste ano.</p>';
 const vazio=t=>`<div class="card"><h2>Nenhuma conta de ${t} em ${ano}</h2><p class="mut">Importe os PDFs para ver a análise.</p></div>`;
+const qt=(n,s)=>`${n} ${s}${n===1?'':'s'}`;
+const varia=(x,y)=>Math.abs(x/y-1)<.005?'Consumo praticamente igual':`Consumo ${x<y?'caiu':'subiu'} ${fx(Math.abs(x/y-1)*100,0)}%`;
 const maxI=a=>a.reduce((m,v,i)=>v!=null&&(m<0||v>a[m])?i:m,-1), ultI=a=>a.reduce((m,v,i)=>v!=null?i:m,-1);
 const marcaExt=(a,f)=>{const m=maxI(a),u=ultI(a); return m<0?[]:[[m,a[m],f(a[m])],...(u-m>1?[[u,a[u],f(a[u])]]:[])]};
 const acoes=c=>`<td><button class="lnk" data-ed="${esc(id(c))}">Editar</button><button class="lnk" data-ex="${esc(id(c))}">Excluir</button></td>`;
@@ -71,18 +74,18 @@ function vCasa(){
   const co=serie(doAno('condominio'),c=>c.total),en=serie(doAno('energia'),c=>c.total),ga=serie(doAno('gas'),c=>c.total),ou=serie(doAno('outra'),c=>c.total);
   const comp=MES.map((_,i)=>i).filter(i=>co[i]!=null&&en[i]!=null&&(!temG||ga[i]!=null)), tot=i=>r2((co[i]||0)+(en[i]||0)+(ga[i]||0)+(ou[i]||0));
   const tc=soma(co),te=soma(en),tg=soma(ga),to=soma(ou),mc=comp.length?r2(soma(comp,tot)/comp.length):null;
-  const fal=(a)=>MES.filter((_,i)=>a[i]==null), peso=comp.length?soma(comp,i=>co[i])/soma(comp,tot):null;
+  const fal=(a)=>MES.filter((_,i)=>a[i]==null&&passou(i)), peso=comp.length?soma(comp,i=>co[i])/soma(comp,tot):null;
   const s=[{nome:'Condomínio',cor:COR.condominio,d:co},{nome:'Energia',cor:COR.energia,d:en}]; if(temG)s.push({nome:'Gás',cor:COR.gas,d:ga}); if(to)s.push({nome:'Outras contas',cor:COR.outra,d:ou});
   const cheios=comp.slice().sort((a,b)=>tot(b)-tot(a)); const P=[];
   if(peso)P.push(['O condomínio pesa '+fx(peso*100,0)+'% da despesa.',`${comp.length>1?`Nos ${comp.length} meses completos, foi`:'No mês completo, foi'} ${brl(soma(comp,i=>co[i]))} de condomínio, ${brl(soma(comp,i=>en[i]))} de energia${temG?` e ${brl(soma(comp,i=>ga[i]))} de gás`:''}. Economizar ${temG?'luz ou gás':'luz'} mexe pouco no total da casa.`]);
-  const fc=fal(co),fe=fal(en),fg=fal(ga); if(fc.length&&fc.length<12)P.push(['Faltam boletos do condomínio:',lista(fc)+'. O total do ano ainda não mostra o custo real da casa.']);
-  if(fe.length&&fe.length<12)P.push(['Faltam faturas de energia:',lista(fe)+'.']);
-  if(temG&&fg.length)P.push(['Faltam contas de gás:',lista(fg)+'. Esses meses aparecem como parciais e ficam fora da média.']);
+  const fc=fal(co),fe=fal(en),fg=fal(ga); if(fc.length&&fc.length<12)P.push([fc.length>1?'Faltam boletos do condomínio:':'Falta um boleto do condomínio:',lista(fc)+'. O total do ano ainda não mostra o custo real da casa.']);
+  if(fe.length&&fe.length<12)P.push([fe.length>1?'Faltam faturas de energia:':'Falta uma fatura de energia:',lista(fe)+'.']);
+  if(temG&&fg.length)P.push(fg.length>1?['Faltam contas de gás:',lista(fg)+'. Esses meses aparecem como parciais e ficam fora da média.']:['Falta uma conta de gás:',lista(fg)+'. Esse mês aparece como parcial e fica fora da média.']);
   if(comp.length>1){const a=comp[0],b=comp.at(-1); P.push([`De ${MES[a]} a ${MES[b]}, o custo mensal foi de ${brl(tot(a))} para ${brl(tot(b))}`,`(${pct(tot(b)/tot(a)-1)}).`])}
   const linhas=MES.map((m,i)=>co[i]==null&&en[i]==null&&ga[i]==null&&ou[i]==null?'':`<tr><td class="l">${m}/${ano}</td><td>${brl(co[i])}</td><td>${brl(en[i])}</td>${temG?`<td>${brl(ga[i])}</td>`:''}${to?`<td>${brl(ou[i])}</td>`:''}<td><b>${brl(tot(i))}</b></td><td class="l">${comp.includes(i)?'':`<span class="flag">falta ${esc(lista(falta(i)))}</span>`}</td></tr>`).join('');
   const lo=doAno('outra');
-  return `<div class="grid"><div class="card wide kpis">${kpi('Custo da casa por mês',mc?brl(mc):'–',comp.length?`média de ${comp.length} ${comp.length>1?'meses':'mês'} com ${nomes}`:`importe ${nomes} do mesmo mês`,'hero')}${kpi('Condomínio',brl(tc),`${doAno('condominio').length} boletos em ${ano}`)}${kpi('Energia',brl(te),`${doAno('energia').length} faturas em ${ano}`)}${temG?kpi('Gás',brl(tg),`${doAno('gas').length} ${doAno('gas').length>1?'contas':'conta'} em ${ano}`):''}${to?kpi('Outras contas',brl(to),`${lo.length} ${lo.length>1?'contas':'conta'}`):''}${cheios.length?kpi('Mês completo mais caro',brl(tot(cheios[0])),MES[cheios[0]]+'/'+ano):''}</div>
-  ${card('Quanto a casa custou em cada mês',comp.length<12?'Meses incompletos mostram só as contas que já entraram. A média usa só os meses completos.':'',graf({desc:'Colunas empilhadas do total mensal',rot:MES,series:s,fmt:brl,eixo:v=>brl(v,0),total:true,alt:290,ref:mc?{v:mc,t:'média '+brl(mc,0)}:null,nota:MES.map((_,i)=>falta(i).length?'Falta '+lista(falta(i)):''),mL:72}),'wide')}
+  return `<div class="grid"><div class="card wide kpis">${kpi('Custo da casa por mês',mc?brl(mc):'–',comp.length?`média de ${comp.length} ${comp.length>1?'meses':'mês'} com ${nomes}`:`importe ${nomes} do mesmo mês`,'hero')}${kpi('Condomínio',brl(tc),`${qt(doAno('condominio').length,'boleto')} em ${ano}`)}${kpi('Energia',brl(te),`${qt(doAno('energia').length,'fatura')} em ${ano}`)}${temG?kpi('Gás',brl(tg),`${doAno('gas').length} ${doAno('gas').length>1?'contas':'conta'} em ${ano}`):''}${to?kpi('Outras contas',brl(to),`${lo.length} ${lo.length>1?'contas':'conta'}`):''}${cheios.length?kpi('Mês completo mais caro',brl(tot(cheios[0])),MES[cheios[0]]+'/'+ano):''}</div>
+  ${card('Quanto a casa custou em cada mês',comp.length<12?'Meses incompletos mostram só as contas que já entraram. A média usa só os meses completos.':'',graf({desc:'Colunas empilhadas do total mensal',rot:MES,series:s,fmt:brl,eixo:v=>brl(v,0),total:true,alt:290,ref:mc?{v:mc,t:'média '+brl(mc,0)}:null,nota:MES.map((_,i)=>falta(i).length&&(passou(i)||tot(i))?'Falta '+lista(falta(i)):''),mL:72}),'wide')}
   ${card('O que chama atenção','',pts(P),'wide')}
   ${card('Mês a mês','',`<div class="tw"><table><thead><tr><th class="l">Mês</th><th>Condomínio</th><th>Energia</th>${temG?'<th>Gás</th>':''}${to?'<th>Outras</th>':''}<th>Total</th><th></th></tr></thead><tbody>${linhas}</tbody><tfoot><tr><td class="l">Ano</td><td>${brl(tc)}</td><td>${brl(te)}</td>${temG?`<td>${brl(tg)}</td>`:''}${to?`<td>${brl(to)}</td>`:''}<td>${brl(tc+te+tg+to)}</td><td></td></tr></tfoot></table></div>`,'wide')}
   ${lo.length?card('Outras contas','',`<div class="tw"><table><thead><tr><th class="l">Conta</th><th>Referência</th><th>Vencimento</th><th>Total</th><th></th></tr></thead><tbody>${lo.map(c=>`<tr><td class="l">${esc(c.nome)}</td><td>${mesTxt(c.ref)}</td><td>${dBR(c.venc)}</td><td>${brl(c.total)}</td>${acoes(c)}</tr>`).join('')}</tbody></table></div>`,'wide'):''}</div>` }
@@ -106,7 +109,7 @@ function vCond(){
     +card('Orçamento do prédio, item a item','Valores do condomínio inteiro. Clique na categoria para abrir os itens.'+(co.length<cs.length?` Sem orçamento completo no boleto: ${lista(cs.filter(c=>!co.includes(c)).map(c=>mesTxt(c.ref)))}.`:''),`<div class="tw"><table><thead><tr><th class="l">Categoria</th>${co.map(c=>`<th>${mesTxt(c.ref)}</th>`).join('')}</tr></thead><tbody>${cat.map(k=>{const ab=abertas.has(k.n); let h=`<tr class="cat"><td class="l"><button data-cat="${esc(k.n)}" aria-expanded="${ab}">${ab?'▾':'▸'} ${esc(k.n)}</button></td>${k.m.map(v=>`<td>${v?fx(v):'–'}</td>`).join('')}</tr>`;
       if(ab){const it=[...new Set(co.flatMap(c=>(c.orc.cats.find(x=>x.nome===k.n)?.itens||[]).map(i=>i[0])))]; h+=it.map(d=>`<tr class="it"><td class="l">${esc(d)}</td>${co.map(c=>{const v=soma((c.orc.cats.find(x=>x.nome===k.n)?.itens||[]).filter(i=>i[0]===d),i=>i[1]);return`<td>${v?fx(v):'–'}</td>`}).join('')}</tr>`).join('')} return h}).join('')}</tbody><tfoot><tr><td class="l">Total</td>${co.map(c=>`<td>${fx(c.orc.total)}</td>`).join('')}</tr></tfoot></table></div>`,'wide') }
   const ts=serie(cs,c=>c.total);
-  return `<div class="grid"><div class="card wide kpis">${kpi('Média por boleto',brl(tt/cs.length),`${cs.length} boletos, ${brl(tt)} no total`,'hero')}${kpi('Último boleto',brl(b.total),mesTxt(b.ref))}${kpi('Água quente',fx(m3)+' m³',`${brl(ag)}, média de ${fx(m3/cs.length)} m³`)}${m3?kpi('Preço médio do m³',brl(ag/m3),'água quente'):''}</div>
+  return `<div class="grid"><div class="card wide kpis">${kpi('Média por boleto',brl(tt/cs.length),`${qt(cs.length,'boleto')}, ${brl(tt)} no total`,'hero')}${kpi('Último boleto',brl(b.total),mesTxt(b.ref))}${kpi('Água quente',fx(m3)+' m³',`${brl(ag)}, média de ${fx(m3/cs.length)} m³`)}${m3?kpi('Preço médio do m³',brl(ag/m3),'água quente'):''}</div>
   ${card('O que compõe cada boleto','',graf({desc:'Composição do boleto por mês',rot:MES,series:s,fmt:brl,eixo:v=>brl(v,0),total:true,marca:marcaExt(ts,v=>brl(v,0)),mL:72}),'wide')}
   ${card('Consumo de água quente','m³ medidos por mês',graf({desc:'Consumo de água quente em metros cúbicos',rot:MES,series:[{nome:'Consumo',cor:'var(--c3)',d:sm}],fmt:v=>fx(v)+' m³',eixo:v=>v.toLocaleString('pt-BR',{maximumFractionDigits:1}),marca:marcaExt(sm,v=>fx(v)),mL:34}))}
   ${card('Preço do m³ de água quente','Valor cobrado dividido pelo consumo',graf({modo:'linha',desc:'Preço do metro cúbico por mês',rot:MES,series:[{nome:'R$ por m³',cor:'var(--c3)',d:pm}],fmt:brl,eixo:v=>brl(v,0),marca:marcaExt(pm,v=>brl(v)),mL:52}))}
@@ -120,13 +123,13 @@ function vEner(){
   const ant=String(+ano-1), hist=base==='ref'&&ant>=ANO_INICIAL?MES.map((_,i)=>{const r=ant+'-'+String(i+1).padStart(2,'0');return contas.find(c=>c.tipo==='energia'&&c.ref===r)?.fat??mem.hist?.[r]??null}):[]; const temH=hist.some(v=>v!=null);
   const fs=serie(cs,c=>c.fat), P=[], mx=cs.reduce((m,c)=>c.total>m.total?c:m), mn=cs.reduce((m,c)=>c.total<m.total?c:m);
   const kwhr=x=>soma(x,c=>c.total)/soma(x,c=>c.fat), s1=cs.filter(c=>+mesDe(c).slice(5)<=6),s2=cs.filter(c=>+mesDe(c).slice(5)>6);
-  const par=MES.map((_,i)=>i).filter(i=>fs[i]!=null&&hist[i]!=null); if(par.length){const x=soma(par,i=>fs[i]),y=soma(par,i=>hist[i]);P.push([`Consumo ${x<y?'caiu':'subiu'} ${fx(Math.abs(x/y-1)*100,0)}% sobre ${ant}:`,`${fx(x,0)} kWh contra ${fx(y,0)} nos mesmos meses.`])}
+  const par=MES.map((_,i)=>i).filter(i=>fs[i]!=null&&hist[i]!=null); if(par.length){const x=soma(par,i=>fs[i]),y=soma(par,i=>hist[i]);P.push([`${varia(x,y)} sobre ${ant}:`,`${fx(x,0)} kWh contra ${fx(y,0)} nos mesmos meses.`])}
   if(s1.length&&s2.length)P.push([`O kWh saiu de ${brl(kwhr(s1))} no 1º semestre para ${brl(kwhr(s2))} no 2º`,`(${pct(kwhr(s2)/kwhr(s1)-1,0)}), com impostos, bandeira e iluminação pública.${ano==='2026'?' A revisão tarifária de 24/06 teve efeito médio de 20,51%.':''}`]);
   const min=cs.filter(c=>c.med!=null&&c.med<c.fat&&[30,50,100].includes(c.fat)); if(min.length){const f=min[0].fat;P.push([`Cobrança mínima de ${f} kWh em ${lista(min.map(c=>mesTxt(c.ref)))}.`,`O medido foi menor (${lista(min.map(c=>String(c.med)))} kWh). Isso bate com o custo de disponibilidade: ligação trifásica paga no mínimo 100 kWh por mês, bifásica 50 e monofásica 30. ${(q=>cs.some(c=>c.lig===q)?`A fatura confirma: a ligação é ${q}. A cobrança está certa.`:`Confira na fatura se a ligação é ${q}; se for, a cobrança está certa.`)(f===100?'trifásica':f===50?'bifásica':'monofásica')}`])}
   const ate=cs.filter(c=>c.fat<=100),mais=cs.filter(c=>c.fat>100); if(ate.length&&mais.length&&ate.every(c=>!c.cip)&&mais.every(c=>c.cip>0)){const v=mais.map(c=>c.cip);P.push(['Iluminação pública só aparece acima de 100 kWh.',`As ${ate.length} faturas de até 100 kWh vieram sem ela; nas outras custou de ${brl(Math.min(...v))} a ${brl(Math.max(...v))}, subindo com o consumo. Parece faixa de isenção, não esquecimento.`])}
-  const bd=cs.filter(c=>c.bandeira>0); if(bd.length)P.push(['Bandeira tarifária pesou pouco:',`${brl(soma(bd,c=>c.bandeira))} em ${bd.length} faturas.`]);
+  const bd=cs.filter(c=>c.bandeira>0); if(bd.length)P.push(['Bandeira tarifária pesou pouco:',`${brl(soma(bd,c=>c.bandeira))} em ${qt(bd.length,'fatura')}.`]);
   const D=(n,k,c)=>({nome:n,cor:`var(--${c})`,d:serie(cs,x=>x[k])}); const comp=[D('Energia e uso do sistema','energia','c2'),D('Bandeira','bandeira','c3'),D('Iluminação pública','cip','c4'),D('Bônus de Itaipu','itaipu','c1')]; if(cs.some(c=>c.outros))comp.push({nome:'Outros',cor:'var(--mut)',d:serie(cs,c=>c.outros)});
-  return `<div class="grid"><div class="card wide kpis">${kpi('Média por fatura',brl(tt/cs.length),`${cs.length} faturas, ${brl(tt)} no total`,'hero')}${kpi('Consumo faturado',fx(kw,0)+' kWh',`média de ${fx(kw/cs.length,0)} kWh por mês`)}${kpi('Custo médio do kWh',brl(tt/kw),'total dividido pelo faturado')}${kpi('Fatura mais cara',brl(mx.total),`${mesTxt(mx.ref)}; a menor foi ${brl(mn.total)}`)}</div>
+  return `<div class="grid"><div class="card wide kpis">${kpi('Média por fatura',brl(tt/cs.length),`${qt(cs.length,'fatura')}, ${brl(tt)} no total`,'hero')}${kpi('Consumo faturado',fx(kw,0)+' kWh',`média de ${fx(kw/cs.length,0)} kWh por mês`)}${kpi('Custo médio do kWh',brl(tt/kw),'total dividido pelo faturado')}${kpi('Fatura mais cara',brl(mx.total),`${mesTxt(mx.ref)}; a menor foi ${brl(mn.total)}`)}</div>
   ${card('Valor da fatura','',graf({desc:'Total da fatura por mês',rot:MES,series:[{nome:'Total',cor:'var(--c2)',d:ts}],fmt:brl,eixo:v=>brl(v,0),marca:marcaExt(ts,v=>brl(v,0)),ref:{v:tt/cs.length,t:'média '+brl(tt/cs.length,0)}}))}
   ${card(temH?`Consumo em ${ant} e ${ano}`:'Consumo faturado','kWh faturados por mês',graf({modo:'linha',desc:'Consumo faturado em kWh',rot:MES,series:[...(temH?[{nome:ant,cor:'var(--axis)',d:hist}]:[]),{nome:ano,cor:'var(--c2)',d:fs}],fmt:v=>fx(v,0)+' kWh',eixo:v=>fx(v,0),mL:40}))}
   ${card('Quanto custa cada kWh','Total da fatura dividido pelo consumo faturado',graf({modo:'linha',desc:'Custo por kWh por mês',rot:MES,series:[{nome:'R$ por kWh',cor:'var(--c2)',d:kr}],fmt:brl,eixo:v=>brl(v),marca:marcaExt(kr,brl),mL:60}))}
@@ -146,7 +149,7 @@ function vGas(){
   const deg=[]; cs.forEach((c,i)=>{const a=cs[i-1]; if(a?.preco&&c.preco&&Math.abs(c.preco/a.preco-1)>.03)deg.push([a,c])});
   if(deg.length)P.push(['Mudanças no preço do quilo:',lista(deg.map(([a,c])=>`${mesTxt(c.ref)} de R$\u00a0${fx(a.preco,3)} para R$\u00a0${fx(c.preco,3)} (${pct(c.preco/a.preco-1,0)})`))+'.']);
   const HA=chv.map(r=>H[(+ano-1)+r.slice(4)]??null), pa=MES.map((_,i)=>i).filter(i=>base==='ref'&&String(+ano-1)>=ANO_INICIAL&&HA[i]!=null&&pago[i]!=null);
-  if(pa.length>1){const x=pa.reduce((s,i)=>s+pago[i],0),y=pa.reduce((s,i)=>s+HA[i],0);P.push([`Consumo ${x<y?'caiu':'subiu'} ${fx(Math.abs(x/y-1)*100,0)}% sobre ${+ano-1}:`,`${fx(x)} kg contra ${fx(y)} kg, de ${MES[pa[0]]} a ${MES[pa.at(-1)]}, pelo histórico impresso.`])}
+  if(pa.length>1){const x=pa.reduce((s,i)=>s+pago[i],0),y=pa.reduce((s,i)=>s+HA[i],0);P.push([`${varia(x,y)} sobre ${+ano-1}:`,`${fx(x)} kg contra ${fx(y)} kg, de ${MES[pa[0]]} a ${MES[pa.at(-1)]}, pelo histórico impresso.`])}
   if(mi>=0)P.push([`O maior consumo foi em ${MES[mi]}:`,`${fx3(tq[mi])}, contra média de ${fx3(tq.reduce((s,v)=>s+(v||0),0)/tq.filter(v=>v!=null).length)} nos meses conhecidos.`]);
   if(fal.length)P.push([`Faltam as contas de ${lista(fal)}.`,`O consumo delas veio do histórico impresso (${fx3(sk)}). Pelo preço atual, dariam cerca de ${brl(sk*b.preco,0)}. É estimativa e não entra em nenhum total.`]);
   return `<div class="grid"><div class="card wide kpis">${kpi('Média por conta',brl(tt/cs.length),`${cs.length} ${cs.length>1?'contas':'conta'}, ${brl(tt)} no total`,'hero')}${kpi('Última conta',brl(b.total),mesTxt(b.ref))}${kpi('Consumo cobrado',fx(kg)+' kg',`média de ${fx(kg/cs.length)} kg por conta`)}${b.preco?kpi('Preço do quilo','R$\u00a0'+fx(b.preco,3),mesTxt(b.ref)):''}</div>
@@ -195,7 +198,8 @@ function desenhar(){
   $('#sub').textContent=(n=>`${contas.length-n} contas da casa${n?` e ${n} dos pais`:''} · versão ${VERSAO}`)(contas.filter(c=>c.tipo==='agua').length);
   filaG=[]; if(im)desZonas(); else{ $('#main').innerHTML=!contas.length&&!ps?INICIO:ABAS[aba][1](); pintarTudo() } }
 const INICIO=`<div class="card"><h2>Nenhuma conta neste aparelho</h2><p class="mut" style="margin:6px 0 14px">Carregue o arquivo com os teus dados ou importe os PDFs. Tudo fica guardado só aqui, neste aparelho.</p><div class="acts"><button class="pri" data-carregar>Carregar meus dados</button><button data-imp>Importar PDF</button></div></div>`;
-const irPara=a=>{aba=a;desenhar();scrollTo(0,0)};
+const irPara=(a,volta)=>{if(!volta&&a!==aba)history.pushState({a},'');aba=a;desenhar();scrollTo(0,0);const n=$('nav'),b=$('nav [aria-selected=true]');n.scrollLeft=b.offsetLeft-n.offsetLeft-(n.clientWidth-b.offsetWidth)/2};
+addEventListener('popstate',e=>irPara(e.state?.a||'casa',true));
 $('nav').onclick=e=>{const a=e.target.dataset.aba; if(a)irPara(a)};
 $('#b-imp').onclick=()=>irPara('importar');
 $('#f-ano').onchange=e=>{ano=e.target.value;desenhar()}; $('#f-base').onchange=e=>{base=e.target.value;desenhar()};
@@ -244,7 +248,7 @@ async function lerPdf(arq,diz){
 /* Pula o que é anterior a ANO_INICIAL, o que já está lançado com o mesmo valor e as vias repetidas. Na pasta entra de tudo, então pula também os PDFs que não são conta. */
 const jaTem=c=>contas.some(x=>id(x)===id(c)&&x.total===c.total&&(x.venc||!c.venc)), repetida=c=>revs.some(r=>id(r.conta)===id(c)&&r.conta.total===c.total);
 let lendo=false,parar=false; $('#b-parar').onclick=()=>{parar=true;$('#b-parar').disabled=true};
-async function receber(fs,zona,pasta){ if(lendo)return avisar('Espere terminar a leitura atual.'); fs=[...fs].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf'); if(!fs.length)return avisar(pasta?'Não há PDF nessa pasta.':'Nenhum PDF nessa seleção.');
+async function receber(fs,zona,pasta){ if(lendo)return avisar('Espere terminar a leitura atual.'); if(fs.length===1&&/\.(json|html)$/i.test(fs[0].name))return carregar(fs[0]); fs=[...fs].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf'); if(!fs.length)return avisar(pasta?'Não há PDF nessa pasta.':'Nenhum PDF nessa seleção.');
   if(pasta&&fs.length>60&&!confirm(`A pasta tem ${fs.length} PDFs. Ler todos pode demorar. Continuar?`))return;
   lendo=true; parar=false; const pula={ja:0,rep:0,nao:[],ant:[]}; let lidos=0; $('#b-parar').hidden=fs.length<2; $('#b-parar').disabled=false; $('#pulados').innerHTML='';
   try{
@@ -278,9 +282,9 @@ const CAMPOS={condominio:[['taxa','Taxa'],['agua','Água quente (R$)'],['m3','Á
 const ZONAS={condominio:['Condomínio','Boleto da administradora'],energia:['Luz','Fatura da Copel'],gas:['Gás','Conta da Ultragaz']};
 const ZP={agua:['Água dos pais','Fatura da Sanepar']}, nomeZ=t=>(ZONAS[t]||ZP[t]||[TIPOS[t]])[0];
 function desZonas(){ $('#zonas').innerHTML=Object.entries(ZONAS).map(([t,z])=>zonaH(t,z)).join('') }
-function zonaH(t,[n,d]){ const tem=new Set(contas.filter(c=>c.tipo===t&&c.ref.slice(0,4)===ano).map(c=>+c.ref.slice(5))), f=MES.filter((_,i)=>!tem.has(i+1));
+function zonaH(t,[n,d]){ const tem=new Set(contas.filter(c=>c.tipo===t&&c.ref.slice(0,4)===ano).map(c=>+c.ref.slice(5))), f=MES.filter((_,i)=>!tem.has(i+1)&&passou(i)), st=i=>tem.has(i+1)?'Lançado':passou(i)?'Falta':'Ainda não chegou';
   return `<div class="drop zona" data-zona="${t}" style="--z:${COR[t]}"><h2>${n}</h2><p class="mut sm">${d}: solte os PDFs aqui</p><button class="pri" data-esc="${t}" aria-label="Escolher PDFs de ${n}">Escolher PDFs</button>${t==='agua'?(TEM_PASTA?'<button class="lnk" data-pasta="agua">Escolher pasta</button>':'')+'<button class="lnk" data-mao="agua">Lançar à mão</button>':''}
-  <p class="sm" style="margin-top:14px">${f.length?`${ano}: ${f.length===1?'falta 1 mês':`faltam ${f.length} meses`}`:`${ano} completo ✓`}</p><ul class="chips">${MES.map((m,i)=>`<li class="${tem.has(i+1)?'tem':''}" title="${tem.has(i+1)?'Lançado':'Falta'}">${m}<span class="so">${tem.has(i+1)?' lançado':' falta'}</span></li>`).join('')}</ul></div>` }
+  <p class="sm" style="margin-top:14px">${f.length?`${ano}: ${f.length===1?'falta 1 mês':`faltam ${f.length} meses`}`:tem.size===12?`${ano} completo ✓`:`${ano} em dia ✓`}</p><ul class="chips">${MES.map((m,i)=>`<li class="${tem.has(i+1)?'tem':passou(i)?'':'vem'}" title="${st(i)}">${m}<span class="so"> ${st(i).toLowerCase()}</span></li>`).join('')}</ul></div>` }
 let zonaSel=null; $('#zonas').onclick=$('#imp-p').onclick=e=>{const t=e.target.dataset.esc; if(t){zonaSel=t;$('#arq').click()} if(e.target.dataset.pasta){zonaSel=e.target.dataset.pasta;$('#arq-pasta').click()} if(e.target.dataset.mao)novaRev({conta:{tipo:'agua'},avisos:[],arq:'Lançamento à mão'})};
 let seq=0; function novaRev(r){ r.k=++seq; revs.push(r); desRevs() }
 function checar(r){ const c=r.conta,a=[...r.avisos],f=[]; if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(c.ref||''))f.push('referência'); if(!(c.total>0))f.push('total'); if(c.tipo==='outra'&&!c.nome?.trim())f.push('nome da conta'); if(c.tipo==='energia'&&!(c.fat>0))f.push('kWh faturado');
