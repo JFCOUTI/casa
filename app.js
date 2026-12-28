@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), {num,r2}=Leitor;
-const ANO_INICIAL='2026', VERSAO='13', CHAVE='casa-app-dados';
+const ANO_INICIAL='2026', VERSAO='14', CHAVE='casa-app-dados';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
@@ -117,7 +117,7 @@ function vCond(){
 function vEner(){
   const cs=doAno('energia'); if(!cs.length)return vazio('energia');
   const tt=soma(cs,c=>c.total),kw=soma(cs,c=>c.fat),ts=serie(cs,c=>c.total),kr=serie(cs,c=>c.fat?c.total/c.fat:null).map((v,i)=>{const x=cs.filter(c=>+mesDe(c).slice(5)===i+1);const k=soma(x,c=>c.fat);return k?soma(x,c=>c.total)/k:null});
-  const ant=String(+ano-1), hist=base==='ref'?MES.map((_,i)=>{const r=ant+'-'+String(i+1).padStart(2,'0');return contas.find(c=>c.tipo==='energia'&&c.ref===r)?.fat??mem.hist?.[r]??null}):[]; const temH=hist.some(v=>v!=null);
+  const ant=String(+ano-1), hist=base==='ref'&&ant>=ANO_INICIAL?MES.map((_,i)=>{const r=ant+'-'+String(i+1).padStart(2,'0');return contas.find(c=>c.tipo==='energia'&&c.ref===r)?.fat??mem.hist?.[r]??null}):[]; const temH=hist.some(v=>v!=null);
   const fs=serie(cs,c=>c.fat), P=[], mx=cs.reduce((m,c)=>c.total>m.total?c:m), mn=cs.reduce((m,c)=>c.total<m.total?c:m);
   const kwhr=x=>soma(x,c=>c.total)/soma(x,c=>c.fat), s1=cs.filter(c=>+mesDe(c).slice(5)<=6),s2=cs.filter(c=>+mesDe(c).slice(5)>6);
   const par=MES.map((_,i)=>i).filter(i=>fs[i]!=null&&hist[i]!=null); if(par.length){const x=soma(par,i=>fs[i]),y=soma(par,i=>hist[i]);P.push([`Consumo ${x<y?'caiu':'subiu'} ${fx(Math.abs(x/y-1)*100,0)}% sobre ${ant}:`,`${fx(x,0)} kWh contra ${fx(y,0)} nos mesmos meses.`])}
@@ -145,7 +145,7 @@ function vGas(){
   if(cs.length>1){const a=cs[0];P.push([`A conta foi de ${brl(a.total)} para ${brl(b.total)}`,`entre ${mesTxt(a.ref)} e ${mesTxt(b.ref)} (${pct(b.total/a.total-1)}).${a.preco===b.preco?` O preço do quilo ficou igual (R$\u00a0${fx(b.preco,3)}); o que subiu foi o consumo.`:` O preço do quilo variou ${pct(b.preco/a.preco-1)}.`}`])}
   const deg=[]; cs.forEach((c,i)=>{const a=cs[i-1]; if(a?.preco&&c.preco&&Math.abs(c.preco/a.preco-1)>.03)deg.push([a,c])});
   if(deg.length)P.push(['Mudanças no preço do quilo:',lista(deg.map(([a,c])=>`${mesTxt(c.ref)} de R$\u00a0${fx(a.preco,3)} para R$\u00a0${fx(c.preco,3)} (${pct(c.preco/a.preco-1,0)})`))+'.']);
-  const HA=chv.map(r=>H[(+ano-1)+r.slice(4)]??null), pa=MES.map((_,i)=>i).filter(i=>base==='ref'&&HA[i]!=null&&pago[i]!=null);
+  const HA=chv.map(r=>H[(+ano-1)+r.slice(4)]??null), pa=MES.map((_,i)=>i).filter(i=>base==='ref'&&String(+ano-1)>=ANO_INICIAL&&HA[i]!=null&&pago[i]!=null);
   if(pa.length>1){const x=pa.reduce((s,i)=>s+pago[i],0),y=pa.reduce((s,i)=>s+HA[i],0);P.push([`Consumo ${x<y?'caiu':'subiu'} ${fx(Math.abs(x/y-1)*100,0)}% sobre ${+ano-1}:`,`${fx(x)} kg contra ${fx(y)} kg, de ${MES[pa[0]]} a ${MES[pa.at(-1)]}, pelo histórico impresso.`])}
   if(mi>=0)P.push([`O maior consumo foi em ${MES[mi]}:`,`${fx3(tq[mi])}, contra média de ${fx3(tq.reduce((s,v)=>s+(v||0),0)/tq.filter(v=>v!=null).length)} nos meses conhecidos.`]);
   if(fal.length)P.push([`Faltam as contas de ${lista(fal)}.`,`O consumo delas veio do histórico impresso (${fx3(sk)}). Pelo preço atual, dariam cerca de ${brl(sk*b.preco,0)}. É estimativa e não entra em nenhum total.`]);
