@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), {num,r2}=Leitor;
-const VERSAO='10', CHAVE='casa-app-dados';
+const VERSAO='11', CHAVE='casa-app-dados';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
@@ -241,14 +241,31 @@ async function lerPdf(arq,diz){
       a=(r.words||[]).filter(w=>w.text.trim()&&w.confidence>20).map(w=>({s:w.text.replace(/[|_]/g,'')||' ',x0:w.bbox.x0/k,x1:w.bbox.x1/k,y:((w.baseline.y0+w.baseline.y1)/2)/k+dy})) }
     its=its.concat(a) }
   await d.destroy?.(); const r=Leitor.ler(its,W); if(usou)r.avisos.unshift('Lido por OCR: compare os números com o PDF antes de gravar.'); r.ocr=usou; return r }
-async function receber(fs,zona){ fs=[...fs].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf'); if(!fs.length)return avisar('Nenhum PDF nessa seleção.');
+/* Na pasta entra de tudo: pula o que já está lançado com o mesmo valor, as vias repetidas e os PDFs que não são conta. */
+const jaTem=c=>contas.some(x=>id(x)===id(c)&&x.total===c.total&&(x.venc||!c.venc)), repetida=c=>revs.some(r=>id(r.conta)===id(c)&&r.conta.total===c.total);
+let lendo=false,parar=false; $('#b-parar').onclick=()=>{parar=true;$('#b-parar').disabled=true};
+async function receber(fs,zona,pasta){ if(lendo)return avisar('Espere terminar a leitura atual.'); fs=[...fs].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf'); if(!fs.length)return avisar(pasta?'Não há PDF nessa pasta.':'Nenhum PDF nessa seleção.');
+  if(pasta&&fs.length>60&&!confirm(`A pasta tem ${fs.length} PDFs. Ler todos pode demorar. Continuar?`))return;
+  lendo=true; parar=false; const pula={ja:0,rep:0,nao:[]}; let lidos=0; $('#b-parar').hidden=fs.length<2; $('#b-parar').disabled=false; $('#pulados').innerHTML='';
+  try{
   irPara(zona==='agua'||aba==='pais'?'pais':'importar'); const diz=t=>$('#prog').textContent=t; let ok=0;
-  for(const [i,f] of fs.entries()){ diz(`Lendo ${i+1} de ${fs.length}: ${f.name}`);
-    try{ const r=await lerPdf(f,diz); if(zona&&r.conta.tipo!==zona){ if(r.conta.tipo==='outra'){r.conta.tipo=zona;delete r.conta.nome;r.avisos.push(`Não reconheci o modelo desta conta de ${nomeZ(zona)}. Complete os campos que faltam.`)} else r.avisos.push(`Você soltou em ${nomeZ(zona)}, mas o PDF é de ${nomeZ(r.conta.tipo)}. Vai ser gravado em ${nomeZ(r.conta.tipo)}${zona==='agua'?', junto das contas da casa':''}.`) } novaRev({...r,arq:f.name}); ok++ }catch(e){ console.error(e); novaRev({conta:zona?{tipo:zona}:{tipo:'outra',nome:''},avisos:['Não consegui abrir este PDF ('+(e?.message||e)+'). Dá para preencher à mão.'],arq:f.name}) } }
-  diz(`${ok} de ${fs.length} ${fs.length>1?'arquivos lidos':'arquivo lido'}. Confira e grave.`) }
+  for(const [i,f] of fs.entries()){ if(parar)break; lidos++; diz(`Lendo ${i+1} de ${fs.length}: ${f.name}`);
+    try{ const r=await lerPdf(f,diz); if(pasta){ const c=r.conta; if(c.tipo==='outra'&&!(r.prova&&c.total>0)){pula.nao.push(f.name);continue} if(c.ref&&c.total>0){ if(jaTem(c)){pula.ja++;continue} if(repetida(c)){pula.rep++;continue} } }
+      if(zona&&r.conta.tipo!==zona){ if(r.conta.tipo==='outra'){r.conta.tipo=zona;delete r.conta.nome;r.avisos.push(`Não reconheci o modelo desta conta de ${nomeZ(zona)}. Complete os campos que faltam.`)} else r.avisos.push(`Você soltou em ${nomeZ(zona)}, mas o PDF é de ${nomeZ(r.conta.tipo)}. Vai ser gravado em ${nomeZ(r.conta.tipo)}${zona==='agua'?', junto das contas da casa':''}.`) } novaRev({...r,arq:f.name}); ok++ }catch(e){ console.error(e); if(pasta){pula.nao.push(f.name);continue} novaRev({conta:zona?{tipo:zona}:{tipo:'outra',nome:''},avisos:['Não consegui abrir este PDF ('+(e?.message||e)+'). Dá para preencher à mão.'],arq:f.name}) } }
+  if(!pasta)diz(`${ok} de ${fs.length} ${fs.length>1?'arquivos lidos':'arquivo lido'}. Confira e grave.`);
+  else{ const n=(q,s,p)=>q?`${q} ${q>1?p:s}`:'', x=[n(pula.ja,'já lançada','já lançadas'),n(pula.rep,'via repetida','vias repetidas'),n(pula.nao.length,'PDF que não reconheci como conta','PDFs que não reconheci como conta')].filter(Boolean);
+    diz(`${parar?`Leitura parada em ${lidos} de ${fs.length} PDFs`:`${fs.length} ${fs.length>1?'PDFs lidos':'PDF lido'} na pasta`}: ${ok?`${ok} ${ok>1?'contas novas':'conta nova'}. Confira e grave.`:'nenhuma conta nova.'}${x.length?` Pulei ${lista(x)}.`:''}`);
+    if(pula.nao.length)$('#pulados').innerHTML=`<details class="mut sm" style="margin-bottom:12px"><summary>Ver os PDFs não reconhecidos</summary><ul>${pula.nao.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>` }
+  }finally{ lendo=false; $('#b-parar').hidden=true } }
+/* pasta: pelo botão, onde o navegador permite, ou arrastada no computador */
+const TEM_PASTA='webkitdirectory' in document.createElement('input'); $('#b-pasta').hidden=!TEM_PASTA;
+$('#b-pasta').onclick=()=>{zonaSel=null;$('#arq-pasta').click()}; $('#arq-pasta').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)receber(f,zonaSel,true)};
+async function abrePasta(en){ if(en.isFile)return [await new Promise((r,j)=>en.file(r,j))]; const l=en.createReader(),tudo=[]; for(;;){const p=await new Promise((r,j)=>l.readEntries(r,j)); if(!p.length)break; tudo.push(...p)} const o=[]; for(const x of tudo)o.push(...await abrePasta(x)); return o }
 $('#b-arq').onclick=()=>{zonaSel=null;$('#arq').click()}; $('#arq').onchange=e=>{const f=[...e.target.files];e.target.value='';receber(f,zonaSel)};
 $('#b-mao').onclick=()=>novaRev({conta:{tipo:'outra',nome:''},avisos:[],arq:'Lançamento à mão'});
-const acende=z=>document.querySelectorAll('.drop').forEach(d=>d.classList.toggle('on',d===z)), alvo=e=>e.target.closest?.('.zona')||$('#drop'); addEventListener('dragover',e=>{e.preventDefault();acende(alvo(e))}); addEventListener('dragleave',e=>{if(!e.relatedTarget)acende(null)}); addEventListener('drop',e=>{e.preventDefault();const z=alvo(e).dataset.zona;acende(null);if(e.dataTransfer.files.length)receber(e.dataTransfer.files,z)});
+const acende=z=>document.querySelectorAll('.drop').forEach(d=>d.classList.toggle('on',d===z)), alvo=e=>e.target.closest?.('.zona')||$('#drop'); addEventListener('dragover',e=>{e.preventDefault();acende(alvo(e))}); addEventListener('dragleave',e=>{if(!e.relatedTarget)acende(null)}); addEventListener('drop',e=>{e.preventDefault();const z=alvo(e).dataset.zona;acende(null);
+  const en=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean),fs=[...e.dataTransfer.files];
+  if(en.some(x=>x.isDirectory))Promise.all(en.map(abrePasta)).then(l=>receber(l.flat(),z,true)).catch(x=>{console.error(x);avisar('Não consegui abrir essa pasta.')}); else if(fs.length)receber(fs,z)});
 /* ---------- tema ---------- */
 const mqE=matchMedia('(prefers-color-scheme:dark)'), raiz=document.documentElement, escuro=()=>raiz.dataset.tema?raiz.dataset.tema==='escuro':mqE.matches, rotTema=()=>$('#b-tema').textContent=escuro()?'Tema claro':'Tema escuro';
 $('#b-tema').onclick=()=>{raiz.dataset.tema=escuro()?'claro':'escuro';try{localStorage.setItem('contas-tema',raiz.dataset.tema)}catch{}rotTema()}; mqE.onchange=rotTema; rotTema();
@@ -261,9 +278,9 @@ const ZONAS={condominio:['Condomínio','Boleto da administradora'],energia:['Luz
 const ZP={agua:['Água dos pais','Fatura da Sanepar']}, nomeZ=t=>(ZONAS[t]||ZP[t]||[TIPOS[t]])[0];
 function desZonas(){ $('#zonas').innerHTML=Object.entries(ZONAS).map(([t,z])=>zonaH(t,z)).join('') }
 function zonaH(t,[n,d]){ const tem=new Set(contas.filter(c=>c.tipo===t&&c.ref.slice(0,4)===ano).map(c=>+c.ref.slice(5))), f=MES.filter((_,i)=>!tem.has(i+1));
-  return `<div class="drop zona" data-zona="${t}" style="--z:${COR[t]}"><h2>${n}</h2><p class="mut sm">${d}: solte os PDFs aqui</p><button class="pri" data-esc="${t}" aria-label="Escolher PDFs de ${n}">Escolher PDFs</button>${t==='agua'?'<button class="lnk" data-mao="agua">Lançar à mão</button>':''}
+  return `<div class="drop zona" data-zona="${t}" style="--z:${COR[t]}"><h2>${n}</h2><p class="mut sm">${d}: solte os PDFs aqui</p><button class="pri" data-esc="${t}" aria-label="Escolher PDFs de ${n}">Escolher PDFs</button>${t==='agua'?(TEM_PASTA?'<button class="lnk" data-pasta="agua">Escolher pasta</button>':'')+'<button class="lnk" data-mao="agua">Lançar à mão</button>':''}
   <p class="sm" style="margin-top:14px">${f.length?`${ano}: ${f.length===1?'falta 1 mês':`faltam ${f.length} meses`}`:`${ano} completo ✓`}</p><ul class="chips">${MES.map((m,i)=>`<li class="${tem.has(i+1)?'tem':''}" title="${tem.has(i+1)?'Lançado':'Falta'}">${m}<span class="so">${tem.has(i+1)?' lançado':' falta'}</span></li>`).join('')}</ul></div>` }
-let zonaSel=null; $('#zonas').onclick=$('#imp-p').onclick=e=>{const t=e.target.dataset.esc; if(t){zonaSel=t;$('#arq').click()} if(e.target.dataset.mao)novaRev({conta:{tipo:'agua'},avisos:[],arq:'Lançamento à mão'})};
+let zonaSel=null; $('#zonas').onclick=$('#imp-p').onclick=e=>{const t=e.target.dataset.esc; if(t){zonaSel=t;$('#arq').click()} if(e.target.dataset.pasta){zonaSel=e.target.dataset.pasta;$('#arq-pasta').click()} if(e.target.dataset.mao)novaRev({conta:{tipo:'agua'},avisos:[],arq:'Lançamento à mão'})};
 let seq=0; function novaRev(r){ r.k=++seq; revs.push(r); desRevs() }
 function checar(r){ const c=r.conta,a=[...r.avisos],f=[]; if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(c.ref||''))f.push('referência'); if(!(c.total>0))f.push('total'); if(c.tipo==='outra'&&!c.nome?.trim())f.push('nome da conta'); if(c.tipo==='energia'&&!(c.fat>0))f.push('kWh faturado');
   const p={condominio:['taxa','agua','fundo','outros'],energia:['energia','bandeira','cip','itaipu','outros'],agua:c.agua!=null||c.esgoto!=null?['agua','esgoto','serv']:null}[c.tipo]; if(p&&c.total){const s=soma(p,k=>c[k]); if(Math.abs(s-c.total)>.02)a.push(`As partes somam ${brl(s)} e o total é ${brl(c.total)}.`)}
@@ -295,6 +312,7 @@ $('#b-todas').onclick=()=>{ const l=revs.filter(r=>{const {a,f}=checar(r);return
 montar(); desenhar();
 
 /* ---------- aplicativo: uso sem internet e PDFs recebidos pelo "Compartilhar" do celular ---------- */
+if(navigator.serviceWorker?.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>avisar('Versão nova baixada. Feche e abra o aplicativo para usar.'));
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.error(e));
 if(new URLSearchParams(location.search).has('recebido'))(async()=>{ history.replaceState(null,'','./');
   const c=await caches.open('casa-recebidos'),fs=[]; for(const k of await c.keys()){const r=await c.match(k); fs.push(new File([await r.blob()],decodeURIComponent(r.headers.get('x-nome')||'conta.pdf'),{type:'application/pdf'})); await c.delete(k)}

@@ -7,7 +7,7 @@ Aplicativo para acompanhar condomínio, luz, gás e água mês a mês. Lê os PD
 ## Usar
 1. Abra o endereço do aplicativo e instale: no Android, menu do Chrome > **Instalar aplicativo**; no iPhone, Safari > Compartilhar > **Adicionar à Tela de Início**.
 2. Toque em **Carregar dados** e escolha o backup `.json` (ou uma versão antiga em `.html`).
-3. Conta nova: **Importar PDF**. No Android também dá para compartilhar o PDF direto para o aplicativo.
+3. Conta nova: **Importar PDF**, um arquivo, vários ou uma **pasta inteira** (o que já está lançado é pulado). No Android também dá para compartilhar o PDF direto para o aplicativo.
 4. Depois de gravar, toque em **Salvar backup**. Limpar os dados do navegador apaga as contas; o backup recupera.
 
 ## Arquivos

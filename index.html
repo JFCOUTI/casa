@@ -102,14 +102,17 @@ pre{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;backgroun
 <section id="imp-p" hidden></section>
 <section id="imp" hidden>
   <div class="zonas" id="zonas"></div>
-  <div class="drop mini" id="drop"><div><h2>Outra conta, ou tudo misturado</h2><p class="mut sm">Solte vários PDFs de uma vez; o tipo é reconhecido sozinho.</p></div>
-    <div class="acts"><button id="b-arq">Escolher arquivos</button><button id="b-mao">Lançar à mão</button></div></div>
+  <div class="drop mini" id="drop"><div><h2>Pasta inteira, ou tudo misturado</h2><p class="mut sm">Escolha uma pasta ou solte vários PDFs: o tipo é reconhecido sozinho e as contas já lançadas são puladas.</p></div>
+    <div class="acts"><button class="pri" id="b-pasta">Escolher pasta</button><button id="b-arq">Escolher arquivos</button><button id="b-mao">Lançar à mão</button></div></div>
   <input type="file" id="arq-dados" accept=".json,.html,application/json,text/html" hidden>
+  <input type="file" id="arq-pasta" webkitdirectory multiple hidden>
   <input type="file" id="arq" accept="application/pdf,.pdf" multiple hidden>
   <p class="mut sm" style="margin-top:10px">Os PDFs são lidos no próprio navegador e não são enviados a lugar nenhum. Se um deles não tiver texto (letras em curvas ou digitalizado), o OCR entra sozinho e leva alguns segundos por página.</p>
 </section>
 <section id="conf" hidden>
   <p id="prog" role="status" class="mut" style="margin:12px 0"></p>
+  <button id="b-parar" hidden style="margin-bottom:12px">Parar leitura</button>
+  <div id="pulados"></div>
   <div class="acts" id="todas" hidden style="margin-bottom:12px"><button class="pri" id="b-todas">Gravar todas sem aviso</button></div>
   <div class="grid" id="revs" style="grid-template-columns:minmax(0,1fr)"></div>
 </section>
