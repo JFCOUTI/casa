@@ -1,0 +1,17 @@
+# Contas da casa
+
+Aplicativo para acompanhar condomínio, luz, gás e água mês a mês. Lê os PDFs das contas no próprio aparelho, com OCR quando o PDF não tem texto, e funciona sem internet.
+
+**Este repositório não contém nenhuma conta.** Os dados ficam só no aparelho de quem usa, e a página é impedida de enviar qualquer coisa para fora (regra `Content-Security-Policy` no `index.html`).
+
+## Usar
+1. Abra o endereço do aplicativo e instale: no Android, menu do Chrome > **Instalar aplicativo**; no iPhone, Safari > Compartilhar > **Adicionar à Tela de Início**.
+2. Toque em **Carregar dados** e escolha o backup `.json` (ou uma versão antiga em `.html`).
+3. Conta nova: **Importar PDF**. No Android também dá para compartilhar o PDF direto para o aplicativo.
+4. Depois de gravar, toque em **Salvar backup**. Limpar os dados do navegador apaga as contas; o backup recupera.
+
+## Arquivos
+- `index.html`, `app.js`: telas e gráficos
+- `parser.js`: leitura das contas
+- `sw.js`: uso sem internet (troque o número em `CACHE` a cada mudança publicada)
+- `lib/`: leitor de PDF e OCR, veja `lib/LICENCAS.md`

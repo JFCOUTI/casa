@@ -1,0 +1,301 @@
+const $=s=>document.querySelector(s), {num,r2}=Leitor;
+const VERSAO='10', CHAVE='casa-app-dados';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
+const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const mesTxt=r=>MES[+r.slice(5,7)-1]+'/'+r.slice(0,4), dBR=d=>d?d.split('-').reverse().join('/'):'–';
+const soma=(a,f=x=>x)=>r2(a.reduce((s,x)=>s+(f(x)||0),0)), lista=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' e '+a.at(-1);
+const id=c=>[c.tipo,c.tipo==='outra'?c.nome.trim().toLowerCase():'',c.ref].join('|');
+const TIPOS={condominio:'Condomínio',energia:'Energia',gas:'Gás',outra:'Outra conta',agua:'Água dos pais'};
+const COR={condominio:'var(--c1)',energia:'var(--c2)',gas:'var(--c3)',outra:'var(--c4)',agua:'var(--c1)'};
+let mem={add:{},rem:[]}; try{mem=JSON.parse(localStorage.getItem(CHAVE))||mem}catch{}
+let contas=[], aba='casa', ano=null, base='ref', abertas=new Set(), revs=[];
+function montar(){ mem.rem=[]; contas=Object.values(mem.add).sort((a,b)=>a.ref<b.ref?-1:a.ref>b.ref?1:0) }
+function gravarMem(sujo=true){ if(sujo)mem.sujo=true; let ok=true; try{localStorage.setItem(CHAVE,JSON.stringify(mem))}catch{ok=false;avisar('O navegador não deixou gravar. Use "Salvar backup" antes de fechar.')} navigator.storage?.persist?.().catch(()=>{}); montar(); desenhar(); return ok }
+function porConta(c,antigo){ if(antigo&&antigo!==id(c)){delete mem.add[antigo]; mem.rem.push(antigo)} mem.add[id(c)]=c; mem.rem=mem.rem.filter(k=>k!==id(c)) }
+let tT; function avisar(t){ document.querySelector('.toast')?.remove(); const d=document.createElement('div'); d.className='toast'; d.setAttribute('role','status'); d.textContent=t; document.body.append(d); clearTimeout(tT); tT=setTimeout(()=>d.remove(),5000) }
+
+/* ---------- gráficos ---------- */
+let filaG=[];
+function graf(o){ const k='g'+filaG.length; filaG.push([k,o]);
+  const lg=o.series.length>1?`<div class="leg">${o.series.map(s=>`<span><i style="background:${s.cor}"></i>${esc(s.nome)}</span>`).join('')}</div>`:'';
+  return lg+`<div class="ch" id="${k}"></div>` }
+function passo(m){ const p=10**Math.floor(Math.log10(m)); return [1,2,2.5,5,10].map(x=>x*p).find(x=>m/x<=1)||m }
+function pintar(el,o){
+  const W=Math.max(el.clientWidth,260),H=o.alt||250,n=o.rot.length,mL=o.mL||58,mR=12,mT=o.ref?40:22,mB=26;
+  const linha=o.modo==='linha',grp=o.modo==='grupo'; const vals=o.series.flatMap(s=>s.d.filter(v=>v!=null));
+  let hi,lo=0; if(linha||grp){hi=Math.max(0,...vals)} else {hi=Math.max(0,...o.rot.map((_,i)=>soma(o.series,s=>Math.max(s.d[i]||0,0)))); lo=Math.min(0,...o.rot.map((_,i)=>soma(o.series,s=>Math.min(s.d[i]||0,0))))}
+  if(o.ref)hi=Math.max(hi,o.ref.v); if(!hi)hi=1;
+  const st=passo(hi/4),T=Math.ceil(hi/st-1e-9)*st,B=lo<0?-Math.ceil(-lo/st)*st:0;
+  const Y=v=>mT+(T-v)/(T-B)*(H-mT-mB),bw=(W-mL-mR)/n,X=i=>mL+bw*(i+.5); let s='';
+  for(let v=B;v<=T+1e-9;v+=st)s+=`<line x1="${mL}" x2="${W-mR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--${Math.abs(v)<1e-9?'axis':'line'})"/><text x="${mL-8}" y="${Y(v)+4}" text-anchor="end">${esc(o.eixo(v))}</text>`;
+  const barra=(x,w,a,b,cor,arr)=>{ const y0=Math.min(Y(a),Y(b)),h=Math.abs(Y(a)-Y(b)); if(h<.4)return''; const r=arr?Math.min(4,h,w/2):0,cima=b>=a;
+    return cima?`<path fill="${cor}" d="M${x} ${y0+h}V${y0+r}Q${x} ${y0} ${x+r} ${y0}H${x+w-r}Q${x+w} ${y0} ${x+w} ${y0+r}V${y0+h}Z"/>`:`<path fill="${cor}" d="M${x} ${y0}V${y0+h-r}Q${x} ${y0+h} ${x+r} ${y0+h}H${x+w-r}Q${x+w} ${y0+h} ${x+w} ${y0+h-r}V${y0}Z"/>` };
+  if(linha) o.series.forEach(S=>{ let d='',p=false; S.d.forEach((v,i)=>{ if(v==null){p=false;return} d+=(p?'L':'M')+X(i)+' '+Y(v); p=true });
+      s+=`<path d="${d}" fill="none" stroke="${S.cor}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      S.d.forEach((v,i)=>{if(v!=null)s+=`<circle cx="${X(i)}" cy="${Y(v)}" r="4.5" fill="${S.cor}" stroke="var(--card)" stroke-width="2"/>`}) });
+  else if(grp){ const g=o.series.length,w=Math.min(18,(bw*.72-2*(g-1))/g); o.series.forEach((S,k)=>S.d.forEach((v,i)=>{if(v)s+=barra(X(i)-(g*w+2*(g-1))/2+k*(w+2),w,0,v,S.cor,true)})) }
+  else { const w=Math.min(24,bw*.66); o.rot.forEach((_,i)=>{ let a=0,b=0; const pos=o.series.filter(S=>S.d[i]>0);
+      pos.forEach((S,k)=>{ const e=k?Math.min(2,Math.abs(Y(a)-Y(a+S.d[i]))/2)*(T-B)/(H-mT-mB):0; s+=barra(X(i)-w/2,w,a+e,a+S.d[i],S.cor,k===pos.length-1); a+=S.d[i] });
+      o.series.forEach(S=>{if(S.d[i]<0){s+=barra(X(i)-w/2,w,b,b+S.d[i],S.cor,true);b+=S.d[i]}}) }) }
+  if(o.ref)s+=`<line x1="${mL}" x2="${W-mR}" y1="${Y(o.ref.v)}" y2="${Y(o.ref.v)}" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-mR}" y="14" text-anchor="end"><tspan style="letter-spacing:1px">- - -</tspan> ${esc(o.ref.t)}</text>`;
+  (o.marca||[]).filter((m,k,a)=>!k||(m[0]-a[0][0])*bw>62).forEach(([i,v,t])=>s+=`<text class="v" x="${Math.min(X(i),W-mR-20)}" y="${Y(v)-9}" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">${esc(t)}</text>`);
+  const curto=bw<30; o.rot.forEach((r,i)=>s+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle">${esc(curto?r[0].toUpperCase():r)}</text>`);
+  o.rot.forEach((r,i)=>{ const t=o.series.filter(S=>S.d[i]!=null).map(S=>S.nome+' '+o.fmt(S.d[i])).join(', '); s+=`<rect class="hit" data-i="${i}" x="${mL+bw*i}" y="${mT}" width="${bw}" height="${H-mT-mB}" tabindex="0" role="img" aria-label="${esc(r+': '+(t||'sem dado'))}"/>` });
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="group" aria-label="${esc(o.desc)}">${s}</svg>`;
+  const mostra=e=>{ const i=+e.target.dataset.i; if(isNaN(i))return; tira(); const S=o.series.filter(S=>S.d[i]!=null&&S.d[i]!==0),d=document.createElement('div'); d.className='tip';
+    d.innerHTML=`<b>${esc(o.rot[i])}</b>`+(S.length?S.map(s=>`<div><span><i style="background:${s.cor}"></i>${esc(s.nome)}</span><b>${esc(o.fmt(s.d[i]))}</b></div>`).join(''):'<div>Sem dado</div>')+(o.total&&S.length>1?`<div><span>Total</span><b>${esc(o.fmt(soma(S,s=>s.d[i])))}</b></div>`:'')+(o.nota?.[i]?`<div class="mut">${esc(o.nota[i])}</div>`:'');
+    el.append(d); const k=el.clientWidth/W; d.style.left=Math.max(0,Math.min(X(i)*k+14,el.clientWidth-d.offsetWidth))+'px'; if(X(i)*k+14+d.offsetWidth>el.clientWidth)d.style.left=Math.max(0,X(i)*k-14-d.offsetWidth)+'px'; d.style.top='16px' };
+  const tira=()=>el.querySelector('.tip')?.remove();
+  el.onpointerover=mostra; el.onfocusin=mostra; el.onpointerleave=tira; el.onfocusout=tira }
+const pintarTudo=()=>filaG.forEach(([k,o])=>{const e=document.getElementById(k); if(e)pintar(e,o)});
+let larg=0; new ResizeObserver(()=>{if(innerWidth!==larg){larg=innerWidth;pintarTudo()}}).observe(document.body);
+
+/* ---------- seleção ---------- */
+const mesDe=c=>(base==='venc'&&c.venc?c.venc:c.ref).slice(0,7);
+const doAno=t=>contas.filter(c=>(!t||c.tipo===t)&&mesDe(c).slice(0,4)===ano);
+const serie=(cs,f)=>MES.map((_,i)=>{const x=cs.filter(c=>+mesDe(c).slice(5)===i+1); return x.length?r2(x.reduce((s,c)=>s+(f(c)||0),0)):null});
+const kpi=(t,v,s='',h='')=>`<div class="kpi ${h}"><span class="mut sm">${t}</span><b>${v}</b><span class="mut sm">${s}</span></div>`;
+const card=(t,n,c,w='')=>`<div class="card ${w}"><h2>${t}</h2>${n?`<p class="mut sm">${n}</p>`:''}${c}</div>`;
+const pts=a=>a.length?`<ul class="pts">${a.map(([t,x])=>`<li><b>${t}</b> ${x}</li>`).join('')}</ul>`:'<p class="mut">Nada fora do comum neste ano.</p>';
+const vazio=t=>`<div class="card"><h2>Nenhuma conta de ${t} em ${ano}</h2><p class="mut">Importe os PDFs para ver a análise.</p></div>`;
+const maxI=a=>a.reduce((m,v,i)=>v!=null&&(m<0||v>a[m])?i:m,-1), ultI=a=>a.reduce((m,v,i)=>v!=null?i:m,-1);
+const marcaExt=(a,f)=>{const m=maxI(a),u=ultI(a); return m<0?[]:[[m,a[m],f(a[m])],...(u-m>1?[[u,a[u],f(a[u])]]:[])]};
+const acoes=c=>`<td><button class="lnk" data-ed="${esc(id(c))}">Editar</button><button class="lnk" data-ex="${esc(id(c))}">Excluir</button></td>`;
+
+/* ---------- casa ---------- */
+function vCasa(){
+  const cs=doAno().filter(c=>c.tipo!=='agua'); if(!cs.length)return vazio('casa');
+  const temG=doAno('gas').length>0, nomes=temG?'condomínio, energia e gás':'condomínio e energia', falta=i=>[co[i]==null&&'condomínio',en[i]==null&&'energia',temG&&ga[i]==null&&'gás'].filter(Boolean);
+  const co=serie(doAno('condominio'),c=>c.total),en=serie(doAno('energia'),c=>c.total),ga=serie(doAno('gas'),c=>c.total),ou=serie(doAno('outra'),c=>c.total);
+  const comp=MES.map((_,i)=>i).filter(i=>co[i]!=null&&en[i]!=null&&(!temG||ga[i]!=null)), tot=i=>r2((co[i]||0)+(en[i]||0)+(ga[i]||0)+(ou[i]||0));
+  const tc=soma(co),te=soma(en),tg=soma(ga),to=soma(ou),mc=comp.length?r2(soma(comp,tot)/comp.length):null;
+  const fal=(a)=>MES.filter((_,i)=>a[i]==null), peso=comp.length?soma(comp,i=>co[i])/soma(comp,tot):null;
+  const s=[{nome:'Condomínio',cor:COR.condominio,d:co},{nome:'Energia',cor:COR.energia,d:en}]; if(temG)s.push({nome:'Gás',cor:COR.gas,d:ga}); if(to)s.push({nome:'Outras contas',cor:COR.outra,d:ou});
+  const cheios=comp.slice().sort((a,b)=>tot(b)-tot(a)); const P=[];
+  if(peso)P.push(['O condomínio pesa '+fx(peso*100,0)+'% da despesa.',`${comp.length>1?`Nos ${comp.length} meses completos, foi`:'No mês completo, foi'} ${brl(soma(comp,i=>co[i]))} de condomínio, ${brl(soma(comp,i=>en[i]))} de energia${temG?` e ${brl(soma(comp,i=>ga[i]))} de gás`:''}. Economizar ${temG?'luz ou gás':'luz'} mexe pouco no total da casa.`]);
+  const fc=fal(co),fe=fal(en),fg=fal(ga); if(fc.length&&fc.length<12)P.push(['Faltam boletos do condomínio:',lista(fc)+'. O total do ano ainda não mostra o custo real da casa.']);
+  if(fe.length&&fe.length<12)P.push(['Faltam faturas de energia:',lista(fe)+'.']);
+  if(temG&&fg.length)P.push(['Faltam contas de gás:',lista(fg)+'. Esses meses aparecem como parciais e ficam fora da média.']);
+  if(comp.length>1){const a=comp[0],b=comp.at(-1); P.push([`De ${MES[a]} a ${MES[b]}, o custo mensal foi de ${brl(tot(a))} para ${brl(tot(b))}`,`(${pct(tot(b)/tot(a)-1)}).`])}
+  const linhas=MES.map((m,i)=>co[i]==null&&en[i]==null&&ga[i]==null&&ou[i]==null?'':`<tr><td class="l">${m}/${ano}</td><td>${brl(co[i])}</td><td>${brl(en[i])}</td>${temG?`<td>${brl(ga[i])}</td>`:''}${to?`<td>${brl(ou[i])}</td>`:''}<td><b>${brl(tot(i))}</b></td><td class="l">${comp.includes(i)?'':`<span class="flag">falta ${esc(lista(falta(i)))}</span>`}</td></tr>`).join('');
+  const lo=doAno('outra');
+  return `<div class="grid"><div class="card wide kpis">${kpi('Custo da casa por mês',mc?brl(mc):'–',comp.length?`média de ${comp.length} ${comp.length>1?'meses':'mês'} com ${nomes}`:`importe ${nomes} do mesmo mês`,'hero')}${kpi('Condomínio',brl(tc),`${doAno('condominio').length} boletos em ${ano}`)}${kpi('Energia',brl(te),`${doAno('energia').length} faturas em ${ano}`)}${temG?kpi('Gás',brl(tg),`${doAno('gas').length} ${doAno('gas').length>1?'contas':'conta'} em ${ano}`):''}${to?kpi('Outras contas',brl(to),`${lo.length} ${lo.length>1?'contas':'conta'}`):''}${cheios.length?kpi('Mês completo mais caro',brl(tot(cheios[0])),MES[cheios[0]]+'/'+ano):''}</div>
+  ${card('Quanto a casa custou em cada mês',comp.length<12?'Meses incompletos mostram só as contas que já entraram. A média usa só os meses completos.':'',graf({desc:'Colunas empilhadas do total mensal',rot:MES,series:s,fmt:brl,eixo:v=>brl(v,0),total:true,alt:290,ref:mc?{v:mc,t:'média '+brl(mc,0)}:null,nota:MES.map((_,i)=>falta(i).length?'Falta '+lista(falta(i)):''),mL:72}),'wide')}
+  ${card('O que chama atenção','',pts(P),'wide')}
+  ${card('Mês a mês','',`<div class="tw"><table><thead><tr><th class="l">Mês</th><th>Condomínio</th><th>Energia</th>${temG?'<th>Gás</th>':''}${to?'<th>Outras</th>':''}<th>Total</th><th></th></tr></thead><tbody>${linhas}</tbody><tfoot><tr><td class="l">Ano</td><td>${brl(tc)}</td><td>${brl(te)}</td>${temG?`<td>${brl(tg)}</td>`:''}${to?`<td>${brl(to)}</td>`:''}<td>${brl(tc+te+tg+to)}</td><td></td></tr></tfoot></table></div>`,'wide')}
+  ${lo.length?card('Outras contas','',`<div class="tw"><table><thead><tr><th class="l">Conta</th><th>Referência</th><th>Vencimento</th><th>Total</th><th></th></tr></thead><tbody>${lo.map(c=>`<tr><td class="l">${esc(c.nome)}</td><td>${mesTxt(c.ref)}</td><td>${dBR(c.venc)}</td><td>${brl(c.total)}</td>${acoes(c)}</tr>`).join('')}</tbody></table></div>`,'wide'):''}</div>` }
+
+/* ---------- condomínio ---------- */
+function vCond(){
+  const cs=doAno('condominio'); if(!cs.length)return vazio('condomínio');
+  const S=(n,k,c)=>({nome:n,cor:`var(--${c})`,d:serie(cs,x=>x[k])}), tt=soma(cs,c=>c.total), m3=soma(cs,c=>c.m3), ag=soma(cs,c=>c.agua);
+  const s=[S('Taxa de condomínio','taxa','c1'),S('Água quente','agua','c3'),S('Fundo de reserva','fundo','c4')]; if(cs.some(c=>c.outros))s.push(S('Outros','outros','mut'));
+  const pm=serie(cs,c=>c.m3?c.agua/c.m3:null).map(v=>v||null), sm=serie(cs,c=>c.m3), P=[], a=cs[0],b=cs.at(-1);
+  if(cs.length>1)P.push([`O boleto foi de ${brl(a.total)} para ${brl(b.total)}`,`entre ${mesTxt(a.ref)} e ${mesTxt(b.ref)} (${pct(b.total/a.total-1)}). Só a taxa variou ${pct(b.taxa/a.taxa-1)}.`]);
+  const w=cs.filter(c=>c.m3&&c.agua); if(w.length>1){ const q=c=>c.agua/c.m3,x=w.reduce((m,c)=>q(c)>q(m)?c:m),n=w.reduce((m,c)=>q(c)<q(m)?c:m);
+    if(q(x)/q(n)>1.1)P.push(['O preço da água quente muda bastante.',`O m³ custou ${brl(q(n))} em ${mesTxt(n.ref)} e ${brl(q(x))} em ${mesTxt(x.ref)} (${pct(q(x)/q(n)-1,0)}). O boleto não explica o cálculo; vale perguntar à administradora.`]) }
+  const parc={}; cs.forEach(c=>c.orc?.cats.forEach(k=>k.itens.forEach(([d,v])=>{const m=d.match(/^(.*?)[\s-]*(\d{1,2})\/(\d{1,2})$/); if(m&&+m[2]<=+m[3]&&+m[3]<=24){const kk=[m[1],m[2],m[3],v].join('|'); (parc[kk]??=[]).push([c,v,m])}})));
+  Object.values(parc).filter(x=>x.length>1).forEach(x=>P.push(['Parcela repetida no orçamento:',`"${esc(x[0][2][0])}" aparece em ${lista(x.map(y=>mesTxt(y[0].ref)))}, ${brl(x[0][1])} cada vez. Pode ser erro de numeração ou cobrança a mais do prédio.`]));
+  const co=cs.filter(c=>c.orc?.total&&c.taxa); let orc='';
+  if(co.length){ const cota=soma(co,c=>c.taxa)/soma(co,c=>c.orc.total), nomes=[...new Set(co.flatMap(c=>c.orc.cats.map(k=>k.nome)))];
+    const cat=nomes.map(n=>({n,m:co.map(c=>c.orc.cats.find(k=>k.nome===n)?.sub||0)})).map(k=>({...k,t:soma(k.m)})).sort((x,y)=>y.t-x.t), max=cat[0].t, tg=soma(co,c=>c.orc.total);
+    P.push([`A taxa equivale a ${fx(cota*100,3)}% do orçamento do prédio.`,`A maior despesa é "${esc(cat[0].n.toLowerCase())}", com ${fx(cat[0].t/tg*100,0)}% do total: cerca de ${brl(cat[0].t/co.length*cota,0)} por mês da taxa deste apartamento.`]);
+    orc=card('Para onde vai a taxa',`Média mensal que cabe a este apartamento, pela proporção entre a taxa e o orçamento (${fx(cota*100,3)}%).`,`<div class="tw"><table><tbody>${cat.map(k=>`<tr><td class="l" style="white-space:normal">${esc(k.n)}</td><td class="l" style="width:42%;min-width:50px"><span style="display:block;height:14px;border-radius:0 4px 4px 0;background:var(--c1);width:${Math.max(1,k.t/max*100)}%"></span></td><td>${brl(k.t/co.length*cota)}</td></tr>`).join('')}</tbody></table></div>`)
+    +card('Orçamento do prédio, item a item','Valores do condomínio inteiro. Clique na categoria para abrir os itens.'+(co.length<cs.length?` Sem orçamento completo no boleto: ${lista(cs.filter(c=>!co.includes(c)).map(c=>mesTxt(c.ref)))}.`:''),`<div class="tw"><table><thead><tr><th class="l">Categoria</th>${co.map(c=>`<th>${mesTxt(c.ref)}</th>`).join('')}</tr></thead><tbody>${cat.map(k=>{const ab=abertas.has(k.n); let h=`<tr class="cat"><td class="l"><button data-cat="${esc(k.n)}" aria-expanded="${ab}">${ab?'▾':'▸'} ${esc(k.n)}</button></td>${k.m.map(v=>`<td>${v?fx(v):'–'}</td>`).join('')}</tr>`;
+      if(ab){const it=[...new Set(co.flatMap(c=>(c.orc.cats.find(x=>x.nome===k.n)?.itens||[]).map(i=>i[0])))]; h+=it.map(d=>`<tr class="it"><td class="l">${esc(d)}</td>${co.map(c=>{const v=soma((c.orc.cats.find(x=>x.nome===k.n)?.itens||[]).filter(i=>i[0]===d),i=>i[1]);return`<td>${v?fx(v):'–'}</td>`}).join('')}</tr>`).join('')} return h}).join('')}</tbody><tfoot><tr><td class="l">Total</td>${co.map(c=>`<td>${fx(c.orc.total)}</td>`).join('')}</tr></tfoot></table></div>`,'wide') }
+  const ts=serie(cs,c=>c.total);
+  return `<div class="grid"><div class="card wide kpis">${kpi('Média por boleto',brl(tt/cs.length),`${cs.length} boletos, ${brl(tt)} no total`,'hero')}${kpi('Último boleto',brl(b.total),mesTxt(b.ref))}${kpi('Água quente',fx(m3)+' m³',`${brl(ag)}, média de ${fx(m3/cs.length)} m³`)}${m3?kpi('Preço médio do m³',brl(ag/m3),'água quente'):''}</div>
+  ${card('O que compõe cada boleto','',graf({desc:'Composição do boleto por mês',rot:MES,series:s,fmt:brl,eixo:v=>brl(v,0),total:true,marca:marcaExt(ts,v=>brl(v,0)),mL:72}),'wide')}
+  ${card('Consumo de água quente','m³ medidos por mês',graf({desc:'Consumo de água quente em metros cúbicos',rot:MES,series:[{nome:'Consumo',cor:'var(--c3)',d:sm}],fmt:v=>fx(v)+' m³',eixo:v=>v.toLocaleString('pt-BR',{maximumFractionDigits:1}),marca:marcaExt(sm,v=>fx(v)),mL:34}))}
+  ${card('Preço do m³ de água quente','Valor cobrado dividido pelo consumo',graf({modo:'linha',desc:'Preço do metro cúbico por mês',rot:MES,series:[{nome:'R$ por m³',cor:'var(--c3)',d:pm}],fmt:brl,eixo:v=>brl(v,0),marca:marcaExt(pm,v=>brl(v)),mL:52}))}
+  ${card('O que chama atenção','',pts(P))}${orc}
+  ${card('Boleto a boleto','',`<div class="tw"><table><thead><tr><th class="l">Referência</th><th>Vencimento</th><th>Taxa</th><th>Água quente</th><th>m³</th><th>R$/m³</th><th>Fundo</th><th>Total</th><th></th></tr></thead><tbody>${cs.map(c=>`<tr><td class="l">${mesTxt(c.ref)}</td><td>${dBR(c.venc)}</td><td>${brl(c.taxa)}</td><td>${brl(c.agua)}</td><td>${fx(c.m3)}</td><td>${c.m3?fx(c.agua/c.m3):'–'}</td><td>${brl(c.fundo)}</td><td><b>${brl(c.total)}</b></td>${acoes(c)}</tr>`).join('')}</tbody></table></div>`,'wide')}</div>` }
+
+/* ---------- energia ---------- */
+function vEner(){
+  const cs=doAno('energia'); if(!cs.length)return vazio('energia');
+  const tt=soma(cs,c=>c.total),kw=soma(cs,c=>c.fat),ts=serie(cs,c=>c.total),kr=serie(cs,c=>c.fat?c.total/c.fat:null).map((v,i)=>{const x=cs.filter(c=>+mesDe(c).slice(5)===i+1);const k=soma(x,c=>c.fat);return k?soma(x,c=>c.total)/k:null});
+  const ant=String(+ano-1), hist=base==='ref'?MES.map((_,i)=>{const r=ant+'-'+String(i+1).padStart(2,'0');return contas.find(c=>c.tipo==='energia'&&c.ref===r)?.fat??mem.hist?.[r]??null}):[]; const temH=hist.some(v=>v!=null);
+  const fs=serie(cs,c=>c.fat), P=[], mx=cs.reduce((m,c)=>c.total>m.total?c:m), mn=cs.reduce((m,c)=>c.total<m.total?c:m);
+  const kwhr=x=>soma(x,c=>c.total)/soma(x,c=>c.fat), s1=cs.filter(c=>+mesDe(c).slice(5)<=6),s2=cs.filter(c=>+mesDe(c).slice(5)>6);
+  const par=MES.map((_,i)=>i).filter(i=>fs[i]!=null&&hist[i]!=null); if(par.length){const x=soma(par,i=>fs[i]),y=soma(par,i=>hist[i]);P.push([`Consumo ${x<y?'caiu':'subiu'} ${fx(Math.abs(x/y-1)*100,0)}% sobre ${ant}:`,`${fx(x,0)} kWh contra ${fx(y,0)} nos mesmos meses.`])}
+  if(s1.length&&s2.length)P.push([`O kWh saiu de ${brl(kwhr(s1))} no 1º semestre para ${brl(kwhr(s2))} no 2º`,`(${pct(kwhr(s2)/kwhr(s1)-1,0)}), com impostos, bandeira e iluminação pública.${ano==='2026'?' A revisão tarifária de 24/06 teve efeito médio de 20,51%.':''}`]);
+  const min=cs.filter(c=>c.med!=null&&c.med<c.fat&&[30,50,100].includes(c.fat)); if(min.length){const f=min[0].fat;P.push([`Cobrança mínima de ${f} kWh em ${lista(min.map(c=>mesTxt(c.ref)))}.`,`O medido foi menor (${lista(min.map(c=>String(c.med)))} kWh). Isso bate com o custo de disponibilidade: ligação trifásica paga no mínimo 100 kWh por mês, bifásica 50 e monofásica 30. ${(q=>cs.some(c=>c.lig===q)?`A fatura confirma: a ligação é ${q}. A cobrança está certa.`:`Confira na fatura se a ligação é ${q}; se for, a cobrança está certa.`)(f===100?'trifásica':f===50?'bifásica':'monofásica')}`])}
+  const ate=cs.filter(c=>c.fat<=100),mais=cs.filter(c=>c.fat>100); if(ate.length&&mais.length&&ate.every(c=>!c.cip)&&mais.every(c=>c.cip>0)){const v=mais.map(c=>c.cip);P.push(['Iluminação pública só aparece acima de 100 kWh.',`As ${ate.length} faturas de até 100 kWh vieram sem ela; nas outras custou de ${brl(Math.min(...v))} a ${brl(Math.max(...v))}, subindo com o consumo. Parece faixa de isenção, não esquecimento.`])}
+  const bd=cs.filter(c=>c.bandeira>0); if(bd.length)P.push(['Bandeira tarifária pesou pouco:',`${brl(soma(bd,c=>c.bandeira))} em ${bd.length} faturas.`]);
+  const D=(n,k,c)=>({nome:n,cor:`var(--${c})`,d:serie(cs,x=>x[k])}); const comp=[D('Energia e uso do sistema','energia','c2'),D('Bandeira','bandeira','c3'),D('Iluminação pública','cip','c4'),D('Bônus de Itaipu','itaipu','c1')]; if(cs.some(c=>c.outros))comp.push({nome:'Outros',cor:'var(--mut)',d:serie(cs,c=>c.outros)});
+  return `<div class="grid"><div class="card wide kpis">${kpi('Média por fatura',brl(tt/cs.length),`${cs.length} faturas, ${brl(tt)} no total`,'hero')}${kpi('Consumo faturado',fx(kw,0)+' kWh',`média de ${fx(kw/cs.length,0)} kWh por mês`)}${kpi('Custo médio do kWh',brl(tt/kw),'total dividido pelo faturado')}${kpi('Fatura mais cara',brl(mx.total),`${mesTxt(mx.ref)}; a menor foi ${brl(mn.total)}`)}</div>
+  ${card('Valor da fatura','',graf({desc:'Total da fatura por mês',rot:MES,series:[{nome:'Total',cor:'var(--c2)',d:ts}],fmt:brl,eixo:v=>brl(v,0),marca:marcaExt(ts,v=>brl(v,0)),ref:{v:tt/cs.length,t:'média '+brl(tt/cs.length,0)}}))}
+  ${card(temH?`Consumo em ${ant} e ${ano}`:'Consumo faturado','kWh faturados por mês',graf({modo:'linha',desc:'Consumo faturado em kWh',rot:MES,series:[...(temH?[{nome:ant,cor:'var(--axis)',d:hist}]:[]),{nome:ano,cor:'var(--c2)',d:fs}],fmt:v=>fx(v,0)+' kWh',eixo:v=>fx(v,0),mL:40}))}
+  ${card('Quanto custa cada kWh','Total da fatura dividido pelo consumo faturado',graf({modo:'linha',desc:'Custo por kWh por mês',rot:MES,series:[{nome:'R$ por kWh',cor:'var(--c2)',d:kr}],fmt:brl,eixo:v=>brl(v),marca:marcaExt(kr,brl),mL:60}))}
+  ${card('O que compõe cada fatura','',graf({desc:'Composição da fatura por mês',rot:MES,series:comp,fmt:brl,eixo:v=>brl(v,0),total:true}))}
+  ${card('O que chama atenção','',pts(P))}
+  ${ano==='2026'&&mem.tarifas?card('Tarifa por kWh, sem tributos','Coluna "Tarifa unit." das faturas',`<div class="tw"><table><thead><tr><th class="l">Item</th><th>Jan a jun</th><th>Jul</th><th>Ago a dez</th><th>Variação</th></tr></thead><tbody>${mem.tarifas.map(t=>`<tr><td class="l">${esc(t[0])}</td>${t.slice(1).map(v=>`<td>${fx(v,6)}</td>`).join('')}<td>${pct(t[3]/t[1]-1)}</td></tr>`).join('')}</tbody></table></div><p class="mut sm" style="margin-top:8px">Revisão tarifária a partir de 24/06 (Res. ANEEL 3592/2026).</p>`):''}
+  ${card('Fatura a fatura','Medido é a diferença entre as leituras do relógio. Faturado é o que entrou na cobrança.',`<div class="tw"><table><thead><tr><th class="l">Referência</th><th>Vencimento</th><th>Total</th><th>Medido</th><th>Faturado</th><th>Dias</th><th>R$/kWh</th><th class="l">Bandeira</th><th class="l">Observação</th><th></th></tr></thead><tbody>${cs.map(c=>`<tr><td class="l">${mesTxt(c.ref)}</td><td>${dBR(c.venc)}</td><td><b>${brl(c.total)}</b></td><td>${c.med??'–'}</td><td>${c.fat??'–'}</td><td>${c.dias??'–'}</td><td>${c.fat?fx(c.total/c.fat):'–'}</td><td class="l">${esc(c.band||'–')}</td><td class="l w">${c.med!=null&&c.med<c.fat?'<span class="flag">cobrança mínima</span> ':''}${esc(c.obs||'')}</td>${acoes(c)}</tr>`).join('')}</tbody></table></div>`,'wide')}</div>` }
+
+/* ---------- gás ---------- */
+function vGas(){
+  const cs=doAno('gas'); if(!cs.length)return vazio('gás');
+  const tt=soma(cs,c=>c.total),kg=cs.reduce((s,c)=>s+(c.kg||0),0),ts=serie(cs,c=>c.total),pr=serie(cs,c=>c.preco).map((v,i)=>cs.find(c=>+mesDe(c).slice(5)===i+1)?.preco??null),P=[],b=cs.at(-1);
+  const H={}; contas.filter(c=>c.tipo==='gas'&&c.hist).forEach(c=>Object.assign(H,c.hist)); const com=new Set(contas.filter(c=>c.tipo==='gas').map(c=>c.ref));
+  const chv=MES.map((_,i)=>ano+'-'+String(i+1).padStart(2,'0')), pago=MES.map((_,i)=>{const x=cs.filter(c=>+mesDe(c).slice(5)===i+1);return x.length?x.reduce((s,c)=>s+(c.kg||0),0):null}), so=chv.map((r,i)=>base==='ref'&&pago[i]==null&&!com.has(r)&&H[r]!=null?H[r]:null);
+  const fx3=v=>fx(v,3)+' kg', tq=pago.map((v,i)=>v??so[i]), mi=maxI(tq), fal=MES.filter((_,i)=>so[i]!=null), sk=so.reduce((s,v)=>s+(v||0),0);
+  if(cs.length>1){const a=cs[0];P.push([`A conta foi de ${brl(a.total)} para ${brl(b.total)}`,`entre ${mesTxt(a.ref)} e ${mesTxt(b.ref)} (${pct(b.total/a.total-1)}).${a.preco===b.preco?` O preço do quilo ficou igual (R$\u00a0${fx(b.preco,3)}); o que subiu foi o consumo.`:` O preço do quilo variou ${pct(b.preco/a.preco-1)}.`}`])}
+  const deg=[]; cs.forEach((c,i)=>{const a=cs[i-1]; if(a?.preco&&c.preco&&Math.abs(c.preco/a.preco-1)>.03)deg.push([a,c])});
+  if(deg.length)P.push(['Mudanças no preço do quilo:',lista(deg.map(([a,c])=>`${mesTxt(c.ref)} de R$\u00a0${fx(a.preco,3)} para R$\u00a0${fx(c.preco,3)} (${pct(c.preco/a.preco-1,0)})`))+'.']);
+  const HA=chv.map(r=>H[(+ano-1)+r.slice(4)]??null), pa=MES.map((_,i)=>i).filter(i=>base==='ref'&&HA[i]!=null&&pago[i]!=null);
+  if(pa.length>1){const x=pa.reduce((s,i)=>s+pago[i],0),y=pa.reduce((s,i)=>s+HA[i],0);P.push([`Consumo ${x<y?'caiu':'subiu'} ${fx(Math.abs(x/y-1)*100,0)}% sobre ${+ano-1}:`,`${fx(x)} kg contra ${fx(y)} kg, de ${MES[pa[0]]} a ${MES[pa.at(-1)]}, pelo histórico impresso.`])}
+  if(mi>=0)P.push([`O maior consumo foi em ${MES[mi]}:`,`${fx3(tq[mi])}, contra média de ${fx3(tq.reduce((s,v)=>s+(v||0),0)/tq.filter(v=>v!=null).length)} nos meses conhecidos.`]);
+  if(fal.length)P.push([`Faltam as contas de ${lista(fal)}.`,`O consumo delas veio do histórico impresso (${fx3(sk)}). Pelo preço atual, dariam cerca de ${brl(sk*b.preco,0)}. É estimativa e não entra em nenhum total.`]);
+  return `<div class="grid"><div class="card wide kpis">${kpi('Média por conta',brl(tt/cs.length),`${cs.length} ${cs.length>1?'contas':'conta'}, ${brl(tt)} no total`,'hero')}${kpi('Última conta',brl(b.total),mesTxt(b.ref))}${kpi('Consumo cobrado',fx(kg)+' kg',`média de ${fx(kg/cs.length)} kg por conta`)}${b.preco?kpi('Preço do quilo','R$\u00a0'+fx(b.preco,3),mesTxt(b.ref)):''}</div>
+  ${card('Consumo de gás',fal.length?'Quilos por mês. O tom cinza vem do histórico impresso, sem a conta importada.':'Quilos por mês',graf({desc:'Consumo de gás em quilos',rot:MES,series:[{nome:fal.length?'Com conta':'Consumo',cor:'var(--c3)',d:pago},...(fal.length?[{nome:'Só histórico',cor:'var(--axis)',d:so}]:[])],fmt:fx3,eixo:v=>v.toLocaleString('pt-BR',{maximumFractionDigits:1}),marca:marcaExt(tq,v=>fx(v)),mL:34}),'wide')}
+  ${card('Valor da conta','',graf({desc:'Total da conta de gás por mês',rot:MES,series:[{nome:'Total',cor:'var(--c3)',d:ts}],fmt:brl,eixo:v=>brl(v,0),marca:marcaExt(ts,brl)}))}
+  ${card('Preço do quilo','',graf({modo:'linha',desc:'Preço do quilo de gás por mês',rot:MES,series:[{nome:'R$ por kg',cor:'var(--c3)',d:pr}],fmt:v=>'R$\u00a0'+fx(v,3),eixo:v=>brl(v,0),marca:marcaExt(pr,brl)}))}
+  ${card('O que chama atenção','',pts(P),'wide')}
+  ${card('Conta a conta','',`<div class="tw"><table><thead><tr><th class="l">Referência</th><th>Vencimento</th><th>Total</th><th>kg</th><th>m³</th><th>R$/kg</th><th>Dias</th><th>Leitura atual</th><th class="l">Situação</th><th class="l">Observação</th><th></th></tr></thead><tbody>${cs.map(c=>`<tr><td class="l">${mesTxt(c.ref)}</td><td>${dBR(c.venc)}</td><td><b>${brl(c.total)}</b></td><td>${fx(c.kg,3)||'–'}</td><td>${fx(c.m3,3)||'–'}</td><td>${fx(c.preco,3)||'–'}</td><td>${c.dias??'–'}</td><td>${fx(c.lidAtu,3)||'–'}</td><td class="l">${c.pago?'✓ paga':'–'}</td><td class="l w">${esc(c.obs||'')}</td>${acoes(c)}</tr>`).join('')}</tbody></table></div>`,'wide')}</div>` }
+
+/* ---------- água dos pais: não entra no custo da casa ---------- */
+const quitada=c=>c.pago??contas.some(x=>x.tipo==='agua'&&x.quit?.includes(c.ref));
+function vPais(){
+  const cs=doAno('agua'); if(!cs.length)return vazio('água dos pais');
+  const tt=soma(cs,c=>c.total),ts=serie(cs,c=>c.total),b=cs.at(-1),P=[],ab=cs.filter(c=>!quitada(c)),todas=contas.filter(c=>c.tipo==='agua');
+  const H={}; todas.forEach(c=>Object.assign(H,c.hist)); const com=new Set(todas.map(c=>c.ref));
+  const pg=MES.map((_,i)=>{const x=cs.filter(c=>+mesDe(c).slice(5)===i+1&&c.m3!=null);return x.length?soma(x,c=>c.m3):null}), so=MES.map((_,i)=>{const r=ano+'-'+String(i+1).padStart(2,'0');return base==='ref'&&!com.has(r)&&H[r]!=null?H[r]:null}), tq=pg.map((v,i)=>v??so[i]);
+  const con=tq.filter(v=>v!=null), md=con.length?soma(con)/con.length:null, f0=v=>fx(v,0)+' m³', mi=maxI(tq), fal=MES.filter((_,i)=>so[i]!=null);
+  if(ab.length)P.push([`Em aberto: ${lista(ab.map(c=>mesTxt(c.ref)))}.`,`Somam ${brl(soma(ab,c=>c.total))}.`]);
+  if(mi>=0&&con.length>1)P.push([`O consumo fica perto de ${fx(md,0)} m³ por mês.`,`O maior foi em ${MES[mi]}, com ${f0(tq[mi])}; o menor, ${f0(Math.min(...con))}.`]);
+  const cf=cs.filter(c=>c.faixas?.length), u=cf.at(-1), z=u?.faixas.at(-1);
+  if(z&&z[1])P.push(['O que se economiza está na última faixa.',`Na fatura de ${mesTxt(u.ref)}, cada m³ da faixa "${esc(z[0])}" custou ${brl((z[2]+z[3])/z[1])}, com água e esgoto. Um m³ a menos por mês poupa isso.`]);
+  cf.forEach((c,i)=>{const a=cf[i-1]; if(a&&a.faixas[0][2]&&c.faixas[0][2]!==a.faixas[0][2])P.push([`A tarifa mudou entre ${mesTxt(a.ref)} e ${mesTxt(c.ref)}:`,`o mínimo de água foi de ${brl(a.faixas[0][2])} para ${brl(c.faixas[0][2])} (${pct(c.faixas[0][2]/a.faixas[0][2]-1)}).`])});
+  const dv=cs.filter(c=>c.dev&&c.agua!=null&&Math.abs(c.agua+c.esgoto+(c.serv||0)-c.total)<.02);
+  if(dv.length){const u=dv.at(-1),n=dv.length,
+    par=dv.map(c=>[c,cs.find(x=>!x.dev&&x.m3===c.m3&&Math.abs(x.total-c.total)<.01)]).filter(p=>p[1]).at(-1);
+    P.push([`Desconto do precatório parece não ter sido abatido: ${brl(soma(dv,c=>c.dev))} em ${lista(dv.map(c=>mesTxt(c.ref)))}.`,
+    `A Justiça reconheceu o precatório e a Sanepar tem de devolver o valor aos usuários, com 25% de desconto na tarifa mínima (até 5 m³) desde 1º/10/2026. ${n>1?'As faturas informam':'A fatura informa'} ${brl(u.dev)}${n>1?' por mês':''}, mas o total é a soma cheia de água e esgoto.${par?` Com os mesmos ${par[0].m3} m³, ${mesTxt(par[0].ref)} custou igual a ${mesTxt(par[1].ref)}, sem o desconto: ${brl(par[0].total)}.`:''} Confira no extrato do banco quanto foi pago; se saiu o valor cheio, peça a revisão à Sanepar.`]);}
+  const S=t=>serie(doAno(t),c=>c.total),x=['condominio','energia','gas'].map(S),ok=MES.map((_,i)=>i).filter(i=>ts[i]!=null&&x.every(a=>a[i]!=null));
+  if(ok.length){const cp=soma(ok,i=>soma(x,a=>a[i]))/ok.length,pp=soma(ok,i=>ts[i])/ok.length; P.push([`Tua casa mais a água deles: ${brl(cp+pp)} por mês.`,`Média de ${ok.length} ${ok.length>1?'meses':'mês'} com todas as contas: ${brl(cp)} da casa e ${brl(pp)} da água. Na aba Casa a água deles não entra.`])}
+  if(fal.length)P.push([`Faltam as faturas de ${lista(fal)}.`,'O consumo delas veio do histórico impresso; o valor só com a fatura.']);
+  return `<div class="grid"><div class="card wide kpis">${kpi('Média por fatura',brl(tt/cs.length),`${cs.length} ${cs.length>1?'faturas':'fatura'}, ${brl(tt)} no total`,'hero')}${kpi('Em aberto',ab.length?brl(soma(ab,c=>c.total)):'Nada',ab.length?`${ab.length} ${ab.length>1?'faturas':'fatura'}`:'tudo pago')}${kpi('Última fatura',brl(b.total),mesTxt(b.ref)+(b.venc?', vence '+dBR(b.venc):''))}${md?kpi('Consumo médio',f0(md),'por mês'):''}${b.prox?kpi('Próxima leitura',dBR(b.prox),'data prevista'):''}</div>
+  ${card('Valor da fatura','',graf({desc:'Total da fatura de água por mês',rot:MES,series:[{nome:'Total',cor:COR.agua,d:ts}],fmt:brl,eixo:v=>brl(v,0),marca:marcaExt(ts,v=>brl(v,0)),ref:{v:tt/cs.length,t:'média '+brl(tt/cs.length,0)}}))}
+  ${card('Consumo de água',fal.length?'m³ por mês. O tom cinza vem do histórico impresso, sem a fatura.':'m³ por mês',graf({desc:'Consumo de água em metros cúbicos',rot:MES,series:[{nome:fal.length?'Com fatura':'Consumo',cor:COR.agua,d:pg},...(fal.length?[{nome:'Só histórico',cor:'var(--axis)',d:so}]:[])],fmt:f0,eixo:v=>fx(v,0),marca:marcaExt(tq,v=>fx(v,0)),mL:34}))}
+  ${card('O que chama atenção','',pts(P),'wide')}
+  ${card('Fatura a fatura','Clique na situação para marcar como paga ou em aberto.',`<div class="tw"><table><thead><tr><th class="l">Referência</th><th class="l">Situação</th><th>Total</th><th>Vencimento</th><th>m³</th><th>Leitura</th><th>Lida em</th><th>Água</th><th>Esgoto</th><th>Serviços</th><th></th></tr></thead><tbody>${cs.map(c=>{const q=quitada(c);return `<tr><td class="l">${mesTxt(c.ref)}</td><td class="l"><button class="sit ${q?'ok':''}" data-pg="${esc(id(c))}" aria-pressed="${q}" aria-label="${mesTxt(c.ref)}: ${q?'paga':'em aberto'}">${q?'✓ Paga'+(c.pagoEm?' em '+MES[+c.pagoEm.slice(5,7)-1]:''):'Em aberto'}</button></td><td><b>${brl(c.total)}</b></td><td>${dBR(c.venc)}</td><td>${c.m3??'–'}</td><td>${c.lidAtu??'–'}</td><td>${dBR(c.leit)}</td><td>${brl(c.agua)}</td><td>${brl(c.esgoto)}</td><td>${brl(c.serv)}</td>${acoes(c)}</tr>`}).join('')}</tbody><tfoot><tr><td class="l">Ano</td><td></td><td>${brl(tt)}</td><td></td><td>${fx(soma(cs,c=>c.m3),0)}</td><td colspan="6"></td></tr></tfoot></table></div>`,'wide')}</div>` }
+
+/* ---------- navegação ---------- */
+const ABAS={casa:['Casa',vCasa],condominio:['Condomínio',vCond],energia:['Energia',vEner],gas:['Gás',vGas],pais:['Pais',vPais],importar:['Importar',null]};
+$('nav').innerHTML=Object.entries(ABAS).map(([k,[t]])=>`<button role="tab" data-aba="${k}">${t}</button>`).join('');
+function desenhar(){
+  const anos=[...new Set(contas.map(c=>mesDe(c).slice(0,4)))].sort(); if(!anos.includes(ano))ano=[...new Set(contas.map(c=>c.ref.slice(0,4)))].sort().at(-1)||anos.at(-1)||String(new Date().getFullYear()); if(!anos.length)anos.push(ano);
+  $('#f-ano').innerHTML=anos.map(a=>`<option ${a===ano?'selected':''}>${a}</option>`).join('');
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.aba===aba));
+  const im=aba==='importar',ps=aba==='pais'; $('#imp').hidden=!im; $('#imp-p').hidden=!ps; $('#conf').hidden=!im&&!ps; if(ps)$('#imp-p').innerHTML=zonaH('agua',ZP.agua); $('#main').hidden=im; $('#filt').hidden=im;
+  $('#pend').hidden=!(mem.sujo&&contas.length);
+  $('#sub').textContent=(n=>`${contas.length-n} contas da casa${n?` e ${n} dos pais`:''} · versão ${VERSAO}`)(contas.filter(c=>c.tipo==='agua').length);
+  filaG=[]; if(im)desZonas(); else{ $('#main').innerHTML=!contas.length&&!ps?INICIO:ABAS[aba][1](); pintarTudo() } }
+const INICIO=`<div class="card"><h2>Nenhuma conta neste aparelho</h2><p class="mut" style="margin:6px 0 14px">Carregue o arquivo com os teus dados ou importe os PDFs. Tudo fica guardado só aqui, neste aparelho.</p><div class="acts"><button class="pri" data-carregar>Carregar meus dados</button><button data-imp>Importar PDF</button></div></div>`;
+const irPara=a=>{aba=a;desenhar();scrollTo(0,0)};
+$('nav').onclick=e=>{const a=e.target.dataset.aba; if(a)irPara(a)};
+$('#b-imp').onclick=()=>irPara('importar');
+$('#f-ano').onchange=e=>{ano=e.target.value;desenhar()}; $('#f-base').onchange=e=>{base=e.target.value;desenhar()};
+$('#main').onclick=e=>{ const b=e.target.closest('button'); if(!b)return; const d=b.dataset; if('carregar' in d)return $('#b-carregar').click(); if('imp' in d)return irPara('importar');
+  if(d.cat){abertas.has(d.cat)?abertas.delete(d.cat):abertas.add(d.cat);desenhar();[...document.querySelectorAll('[data-cat]')].find(x=>x.dataset.cat===d.cat)?.focus()}
+  if(d.ed){const c=contas.find(c=>id(c)===d.ed);novaRev({conta:structuredClone(c),avisos:[],arq:'Editar conta',antigo:d.ed});irPara(c.tipo==='agua'?'pais':'importar')}
+  if(d.pg){const c=structuredClone(contas.find(c=>id(c)===d.pg)); c.pago=!quitada(c); if(!c.pago)delete c.pagoEm; porConta(c); gravarMem(); [...document.querySelectorAll('[data-pg]')].find(x=>x.dataset.pg===d.pg)?.focus()}
+  if(d.ex){const c=contas.find(c=>id(c)===d.ex);if(confirm(`Excluir ${TIPOS[c.tipo].toLowerCase()} de ${mesTxt(c.ref)}?`)){delete mem.add[d.ex];mem.rem.push(d.ex);gravarMem()}} };
+
+/* ---------- salvar cópia ---------- */
+$('#b-salvar').onclick=()=>{ if(!contas.length)return avisar('Ainda não há contas para guardar.');
+  const a=new Date(),p=n=>String(n).padStart(2,'0'); mem.seq=(mem.seq||0)+1;
+  const nome=`${p(mem.seq)}_CONTAS_DA_CASA_BACKUP_${p(a.getDate())}${p(a.getMonth()+1)}${a.getFullYear()}_${p(a.getHours())}${p(a.getMinutes())}.json`;
+  const l=document.createElement('a'); l.href=URL.createObjectURL(new Blob([JSON.stringify({app:'contas-da-casa',seq:mem.seq,gerado:a.toISOString(),contas,hist:mem.hist||{},tarifas:mem.tarifas||null})],{type:'application/json'}));
+  l.download=nome; l.click(); setTimeout(()=>URL.revokeObjectURL(l.href),60000); mem.sujo=false; gravarMem(false); avisar('Backup gerado: '+nome) };
+/* aceita o backup .json e também as versões antigas em .html, que trazem os dados dentro */
+async function carregar(f){ try{ let t=await f.text(); if(/^\s*</.test(t))t=new DOMParser().parseFromString(t,'text/html').querySelector('#dados')?.textContent||'';
+    const d=JSON.parse(t,(k,v)=>typeof v==='string'?v.replace(/[<>]/g,''):v), l=(Array.isArray(d.contas)?d.contas:[]).filter(c=>c&&TIPOS[c.tipo]&&/^\d{4}-(0[1-9]|1[0-2])$/.test(c.ref)&&typeof c.total==='number'&&(c.tipo!=='outra'||typeof c.nome==='string'));
+    if(!l.length)throw 0; const rep=l.filter(c=>contas.some(x=>id(x)===id(c))).length;
+    if(rep&&!confirm(`O arquivo tem ${l.length} contas e ${rep} já estão no aplicativo. As do arquivo vão substituir essas ${rep}. Continuar?`))return;
+    const vazia=!contas.length; l.forEach(c=>mem.add[id(c)]=c); mem.hist={...mem.hist,...d.hist}; if(Array.isArray(d.tarifas))mem.tarifas=d.tarifas; mem.seq=Math.max(mem.seq||0,+d.seq||+d.versao||0); if(vazia)mem.sujo=false;
+    ano=null; aba='casa'; if(gravarMem(!vazia))avisar(`${l.length} contas carregadas.`) }catch(e){ if(e)console.error(e); avisar('Não encontrei contas nesse arquivo. Escolha o backup .json ou uma versão .html das contas.') } }
+$('#b-carregar').onclick=()=>$('#arq-dados').click(); $('#arq-dados').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)carregar(f)};
+
+/* ---------- leitura de PDF ---------- */
+async function abre(idz){ const q=await fetch(`lib/${idz}.bin`); if(!q.ok)throw Error('leitor não carregou: '+q.status); return new Uint8Array(await new Response((await q.blob()).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) }
+const urlJs=async z=>URL.createObjectURL(new Blob([await abre(z)],{type:'text/javascript'}));
+let pPdf,pOcr;
+const pdfjs=()=>pPdf??=(async()=>{ globalThis.pdfjsWorker=await import(await urlJs('z-pdfw')); return import(await urlJs('z-pdf')) })().catch(e=>{pPdf=null;throw e});
+const ocr=()=>pOcr??=(async()=>{ const s=document.createElement('script'); s.src=await urlJs('z-tess'); await new Promise((r,j)=>{s.onload=r;s.onerror=j;document.head.append(s)});
+  return Tesseract.createWorker([{code:'por',data:await abre('z-por')}],1,{workerPath:URL.createObjectURL(new Blob([await abre('z-core'),'\n;self.TesseractCore=self.TesseractCore||TesseractCore;\n',await abre('z-tessw')],{type:'text/javascript'})),workerBlobURL:false,corePath:'embutido.js',cacheMethod:'none',gzip:false,errorHandler:e=>console.error(e)}) })().catch(e=>{pOcr=null;throw e});
+async function lerPdf(arq,diz){
+  const P=await pdfjs(), t=P.getDocument({data:new Uint8Array(await arq.arrayBuffer()),isEvalSupported:false,verbosity:0});
+  t.onPassword=(cb,m)=>{const s=prompt(m===2?'Senha incorreta. Senha do PDF:':`O arquivo ${arq.name} pede senha:`); if(s==null){t.destroy()}else cb(s)};
+  const d=await t.promise; let its=[],W=595,usou=false;
+  for(let n=1;n<=Math.min(d.numPages,6);n++){ const p=await d.getPage(n),v=p.getViewport({scale:1}); if(n===1)W=v.width; const dy=(n-1)*2000;
+    let a=(await p.getTextContent()).items.filter(i=>i.str&&i.str.trim()).map(i=>{const q=P.Util.transform(v.transform,i.transform);return{s:i.str,x0:q[4],x1:q[4]+i.width,y:q[5]+dy}});
+    const tx=a.map(i=>i.s).join(''), bons=(tx.match(/[A-Za-zÀ-ú0-9]/g)||[]).length;
+    if(bons<60||bons/tx.length<.5){ usou=true; diz(`${arq.name}: página ${n} sem texto, passando o OCR…`);
+      const k=Math.min(4.2,3500/v.width),vv=p.getViewport({scale:k}),c=document.createElement('canvas'); c.width=vv.width;c.height=vv.height; await p.render({canvasContext:c.getContext('2d'),viewport:vv}).promise;
+      const o=await ocr(); await o.setParameters({tessedit_pageseg_mode:'4',user_defined_dpi:String(Math.round(k*72))});
+      const r=(await o.recognize(c,{},{blocks:true,text:false,hocr:false,tsv:false})).data;
+      a=(r.words||[]).filter(w=>w.text.trim()&&w.confidence>20).map(w=>({s:w.text.replace(/[|_]/g,'')||' ',x0:w.bbox.x0/k,x1:w.bbox.x1/k,y:((w.baseline.y0+w.baseline.y1)/2)/k+dy})) }
+    its=its.concat(a) }
+  await d.destroy?.(); const r=Leitor.ler(its,W); if(usou)r.avisos.unshift('Lido por OCR: compare os números com o PDF antes de gravar.'); r.ocr=usou; return r }
+async function receber(fs,zona){ fs=[...fs].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf'); if(!fs.length)return avisar('Nenhum PDF nessa seleção.');
+  irPara(zona==='agua'||aba==='pais'?'pais':'importar'); const diz=t=>$('#prog').textContent=t; let ok=0;
+  for(const [i,f] of fs.entries()){ diz(`Lendo ${i+1} de ${fs.length}: ${f.name}`);
+    try{ const r=await lerPdf(f,diz); if(zona&&r.conta.tipo!==zona){ if(r.conta.tipo==='outra'){r.conta.tipo=zona;delete r.conta.nome;r.avisos.push(`Não reconheci o modelo desta conta de ${nomeZ(zona)}. Complete os campos que faltam.`)} else r.avisos.push(`Você soltou em ${nomeZ(zona)}, mas o PDF é de ${nomeZ(r.conta.tipo)}. Vai ser gravado em ${nomeZ(r.conta.tipo)}${zona==='agua'?', junto das contas da casa':''}.`) } novaRev({...r,arq:f.name}); ok++ }catch(e){ console.error(e); novaRev({conta:zona?{tipo:zona}:{tipo:'outra',nome:''},avisos:['Não consegui abrir este PDF ('+(e?.message||e)+'). Dá para preencher à mão.'],arq:f.name}) } }
+  diz(`${ok} de ${fs.length} ${fs.length>1?'arquivos lidos':'arquivo lido'}. Confira e grave.`) }
+$('#b-arq').onclick=()=>{zonaSel=null;$('#arq').click()}; $('#arq').onchange=e=>{const f=[...e.target.files];e.target.value='';receber(f,zonaSel)};
+$('#b-mao').onclick=()=>novaRev({conta:{tipo:'outra',nome:''},avisos:[],arq:'Lançamento à mão'});
+const acende=z=>document.querySelectorAll('.drop').forEach(d=>d.classList.toggle('on',d===z)), alvo=e=>e.target.closest?.('.zona')||$('#drop'); addEventListener('dragover',e=>{e.preventDefault();acende(alvo(e))}); addEventListener('dragleave',e=>{if(!e.relatedTarget)acende(null)}); addEventListener('drop',e=>{e.preventDefault();const z=alvo(e).dataset.zona;acende(null);if(e.dataTransfer.files.length)receber(e.dataTransfer.files,z)});
+/* ---------- tema ---------- */
+const mqE=matchMedia('(prefers-color-scheme:dark)'), raiz=document.documentElement, escuro=()=>raiz.dataset.tema?raiz.dataset.tema==='escuro':mqE.matches, rotTema=()=>$('#b-tema').textContent=escuro()?'Tema claro':'Tema escuro';
+$('#b-tema').onclick=()=>{raiz.dataset.tema=escuro()?'claro':'escuro';try{localStorage.setItem('contas-tema',raiz.dataset.tema)}catch{}rotTema()}; mqE.onchange=rotTema; rotTema();
+
+/* ---------- conferência ---------- */
+const CAMPOS={condominio:[['taxa','Taxa'],['agua','Água quente (R$)'],['m3','Água quente (m³)'],['fundo','Fundo de reserva'],['outros','Outros'],['lidAnt','Leitura anterior'],['lidAtu','Leitura atual']],
+ energia:[['fat','Faturado (kWh)',0],['med','Medido (kWh)',0],['dias','Dias',0],['energia','Energia e uso (R$)'],['bandeira','Bandeira (R$)'],['cip','Iluminação pública'],['itaipu','Bônus Itaipu (negativo)'],['outros','Outros'],['band','Cor da bandeira','t'],['obs','Observação','t']],gas:[['kg','Consumo (kg)',3],['m3','Consumo (m³)',3],['preco','Preço do kg',3],['dias','Dias',0],['lidAnt','Leitura anterior',3],['lidAtu','Leitura atual',3],['outros','Outros'],['obs','Observação','t']],outra:[],
+ agua:[['m3','Consumo (m³)',0],['lidAnt','Leitura anterior',0],['lidAtu','Leitura atual',0],['leit','Data da leitura','d'],['prox','Próxima leitura','d'],['agua','Água (R$)'],['esgoto','Esgoto (R$)'],['serv','Serviços (R$)'],['obs','Observação','t']]};
+const ZONAS={condominio:['Condomínio','Boleto da administradora'],energia:['Luz','Fatura da Copel'],gas:['Gás','Conta da Ultragaz']};
+const ZP={agua:['Água dos pais','Fatura da Sanepar']}, nomeZ=t=>(ZONAS[t]||ZP[t]||[TIPOS[t]])[0];
+function desZonas(){ $('#zonas').innerHTML=Object.entries(ZONAS).map(([t,z])=>zonaH(t,z)).join('') }
+function zonaH(t,[n,d]){ const tem=new Set(contas.filter(c=>c.tipo===t&&c.ref.slice(0,4)===ano).map(c=>+c.ref.slice(5))), f=MES.filter((_,i)=>!tem.has(i+1));
+  return `<div class="drop zona" data-zona="${t}" style="--z:${COR[t]}"><h2>${n}</h2><p class="mut sm">${d}: solte os PDFs aqui</p><button class="pri" data-esc="${t}" aria-label="Escolher PDFs de ${n}">Escolher PDFs</button>${t==='agua'?'<button class="lnk" data-mao="agua">Lançar à mão</button>':''}
+  <p class="sm" style="margin-top:14px">${f.length?`${ano}: ${f.length===1?'falta 1 mês':`faltam ${f.length} meses`}`:`${ano} completo ✓`}</p><ul class="chips">${MES.map((m,i)=>`<li class="${tem.has(i+1)?'tem':''}" title="${tem.has(i+1)?'Lançado':'Falta'}">${m}<span class="so">${tem.has(i+1)?' lançado':' falta'}</span></li>`).join('')}</ul></div>` }
+let zonaSel=null; $('#zonas').onclick=$('#imp-p').onclick=e=>{const t=e.target.dataset.esc; if(t){zonaSel=t;$('#arq').click()} if(e.target.dataset.mao)novaRev({conta:{tipo:'agua'},avisos:[],arq:'Lançamento à mão'})};
+let seq=0; function novaRev(r){ r.k=++seq; revs.push(r); desRevs() }
+function checar(r){ const c=r.conta,a=[...r.avisos],f=[]; if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(c.ref||''))f.push('referência'); if(!(c.total>0))f.push('total'); if(c.tipo==='outra'&&!c.nome?.trim())f.push('nome da conta'); if(c.tipo==='energia'&&!(c.fat>0))f.push('kWh faturado');
+  const p={condominio:['taxa','agua','fundo','outros'],energia:['energia','bandeira','cip','itaipu','outros'],agua:c.agua!=null||c.esgoto!=null?['agua','esgoto','serv']:null}[c.tipo]; if(p&&c.total){const s=soma(p,k=>c[k]); if(Math.abs(s-c.total)>.02)a.push(`As partes somam ${brl(s)} e o total é ${brl(c.total)}.`)}
+  if(c.tipo==='gas'&&c.kg&&c.preco&&c.total&&Math.abs(c.kg*c.preco+(c.outros||0)-c.total)>.02)a.push(`${fx(c.kg,3)} kg × ${fx(c.preco,3)} dá ${brl(c.kg*c.preco)}, e o total é ${brl(c.total)}.`);
+  if(c.tipo==='condominio'&&c.m3!=null&&c.lidAnt!=null&&c.lidAtu!=null&&Math.abs(c.lidAtu-c.lidAnt-c.m3)>.011)a.push(`As leituras dão ${fx(c.lidAtu-c.lidAnt)} m³ e o boleto cobra ${fx(c.m3)} m³.`);
+  if(c.tipo==='agua'){ if(c.m3!=null&&c.lidAnt!=null&&c.lidAtu!=null&&c.lidAtu-c.lidAnt!==c.m3)a.push(`As leituras dão ${c.lidAtu-c.lidAnt} m³ e a fatura cobra ${c.m3} m³.`);
+    if(!f.length&&c.lidAnt!=null){const [y,m]=c.ref.split('-').map(Number),v=contas.find(x=>x.tipo==='agua'&&x.ref===new Date(Date.UTC(y,m-2,1)).toISOString().slice(0,7)); if(v?.lidAtu!=null&&v.lidAtu!==c.lidAnt)a.push(`A leitura anterior (${c.lidAnt}) não bate com a de ${mesTxt(v.ref)} (${v.lidAtu}).`)} }
+  if(!f.length&&id(c)!==r.antigo&&contas.some(x=>id(x)===id(c)))a.push('Já existe esta conta neste mês. Gravar substitui a anterior.');
+  return {a,f} }
+const htmlAv=(a,f)=>a.length||f.length?`<div class="av"><ul>${f.length?`<li>Falta preencher: ${lista(f)}.</li>`:''}${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
+const FALTA={ref:'referência',total:'total',nome:'nome da conta',fat:'kWh faturado'};
+function desRevs(){ $('#revs').innerHTML=revs.map(r=>{ const c=r.conta,{a,f}=checar(r); const inp=(k,t,tp='text',v='')=>`<label>${t}<input data-c="${k}" type="${tp}" value="${esc(v)}" ${(k==='total'&&f.includes('total'))||(k==='ref'&&f.includes('referência'))||(k==='nome'&&f.includes('nome da conta'))||(k==='fat'&&f.includes('kWh faturado'))?'aria-invalid="true"':''} ${tp==='text'&&!['nome','band','obs','ref'].includes(k)?'inputmode="decimal"':''}></label>`;
+  return `<div class="card rev ${a.length||f.length?'at':''}" data-k="${r.k}"><div class="top"><h3>${esc(r.arq)}</h3>${r.prova?'<span class="okl">✓ Valor confere com o código do boleto</span>':''}</div>
+  <div class="form"><label>Tipo<select data-c="tipo">${Object.entries(TIPOS).map(([k,t])=>`<option value="${k}" ${k===c.tipo?'selected':''}>${t}</option>`).join('')}</select></label>${c.tipo==='outra'?inp('nome','Nome da conta','text',c.nome):''}${inp('ref','Referência (mm/aaaa)','text',c.ref?.includes('-')?c.ref.split('-').reverse().join('/'):c.ref)}${inp('venc','Vencimento','date',c.venc)}${inp('total','Total (R$)','text',c.total==null?'':fx(c.total))}${CAMPOS[c.tipo].map(([k,t,d=2])=>inp(k,t,d==='d'?'date':'text',d==='t'||d==='d'?c[k]:c[k]==null?'':fx(c[k],d))).join('')}</div>
+  ${c.orc?`<p class="mut sm">Orçamento do prédio lido: ${c.orc.cats.length} categorias, ${c.orc.cats.reduce((s,k)=>s+k.itens.length,0)} itens, total de ${brl(c.orc.total)}.</p>`:''}
+  <div class="avs">${htmlAv(a,f)}</div>
+  <div class="acts" style="margin-top:14px"><button class="pri" data-g>Gravar</button><button data-d>Descartar</button></div>${r.texto?`<details style="margin-top:10px"><summary class="mut sm">Ver o texto lido do PDF</summary><pre>${esc(r.texto)}</pre></details>`:''}</div>` }).join('');
+  $('#todas').hidden=revs.length<2 }
+const daRev=e=>revs.find(r=>r.k===+e.target.closest('[data-k]')?.dataset.k);
+$('#revs').oninput=e=>{ const r=daRev(e),k=e.target.dataset.c; if(!r||!k)return; const c=r.conta,v=e.target.value.trim();
+  if(k==='tipo'){c.tipo=v;if(v==='outra')c.nome??=''} else if(k==='ref'){const m=v.match(/^(\d{1,2})\/(\d{4})$/);c.ref=m?`${m[2]}-${m[1].padStart(2,'0')}`:v} else if(['nome','band','obs','venc','leit','prox'].includes(k))c[k]=v; else c[k]=num(v);
+  if(k==='tipo'){desRevs();document.querySelector(`[data-k="${r.k}"] [data-c="tipo"]`)?.focus();return}
+  const el=e.target.closest('.rev'),{a,f}=checar(r); el.querySelector('.avs').innerHTML=htmlAv(a,f); el.classList.toggle('at',!!(a.length||f.length)); el.querySelector('.okl')?.toggleAttribute('hidden',k==='total');
+  el.querySelectorAll('input').forEach(i=>f.includes(FALTA[i.dataset.c])?i.setAttribute('aria-invalid','true'):i.removeAttribute('aria-invalid')) };
+function gravar(rs){ rs.forEach(r=>{const c=r.conta; if(c.tipo==='gas'&&contas.some(x=>id(x)===id(c)&&x.pago&&x.total===c.total))c.pago=true; if(c.tipo==='agua'){const v=contas.find(x=>id(x)===id(c)&&x.total===c.total); if(v?.pago!=null)c.pago??=v.pago; if(v?.pagoEm&&c.pago)c.pagoEm=v.pagoEm} if(c.tipo!=='condominio')delete c.orc; else if(!c.orc){const v=contas.find(x=>id(x)===id(c));if(v?.orc&&v.taxa===c.taxa)c.orc=v.orc} porConta(c,r.antigo); revs=revs.filter(x=>x!==r)}); ano=rs.at(-1).conta.ref.slice(0,4); desRevs(); gravarMem(); avisar(rs.length>1?`${rs.length} contas gravadas.`:`${TIPOS[rs[0].conta.tipo]} de ${mesTxt(rs[0].conta.ref)} gravada.`) }
+$('#revs').onclick=e=>{ const r=daRev(e); if(!r)return; if(e.target.matches('[data-d]')){revs=revs.filter(x=>x!==r);desRevs()}
+  if(e.target.matches('[data-g]')){const {f}=checar(r); if(f.length)return avisar('Falta preencher: '+lista(f)+'.'); gravar([r]); if(!revs.length&&r.antigo)irPara({outra:'casa',agua:'pais'}[r.conta.tipo]||r.conta.tipo)} };
+$('#b-todas').onclick=()=>{ const l=revs.filter(r=>{const {a,f}=checar(r);return !a.length&&!f.length}); if(!l.length)return avisar('Todas têm aviso. Confira e grave uma a uma.'); gravar(l) };
+montar(); desenhar();
+
+/* ---------- aplicativo: uso sem internet e PDFs recebidos pelo "Compartilhar" do celular ---------- */
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.error(e));
+if(new URLSearchParams(location.search).has('recebido'))(async()=>{ history.replaceState(null,'','./');
+  const c=await caches.open('casa-recebidos'),fs=[]; for(const k of await c.keys()){const r=await c.match(k); fs.push(new File([await r.blob()],decodeURIComponent(r.headers.get('x-nome')||'conta.pdf'),{type:'application/pdf'})); await c.delete(k)}
+  if(fs.length)receber(fs,null) })().catch(e=>{console.error(e);avisar('Não consegui abrir o PDF compartilhado. Use "Importar PDF".')});

@@ -1,0 +1,134 @@
+/* Leitor de contas: recebe palavras posicionadas {s,x0,x1,y} em pontos e largura da página */
+const Leitor=(()=>{
+const DIN='-?\\d{1,3}(?:\\.\\d{3})*,\\d{2}(?!\\d)-?';
+const num=s=>{ if(s==null)return null; s=String(s).replace(/[R$\s]/g,''); if(!s)return null; let neg=/-$|^-/.test(s); s=s.replace(/-/g,'');
+  if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); else if(!/^\d+\.\d{1,2}$/.test(s)) s=s.replace(/\./g,'');
+  const n=parseFloat(s); return isNaN(n)?null:(neg?-n:n)};
+const r2=n=>Math.round(n*100)/100;
+const iso=(d,m,a)=>`${a}-${m}-${d}`;
+const semAc=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function linhas(its,tol=3){ const o=[...its].sort((a,b)=>a.y-b.y||a.x0-b.x0),L=[];
+  for(const i of o){ const u=L[L.length-1]; if(u&&Math.abs(i.y-u.y)<=tol)u.its.push(i); else L.push({y:i.y,its:[i]}) }
+  for(const l of L){ l.its.sort((a,b)=>a.x0-b.x0); l.x0=l.its[0].x0; l.t=l.its.map(i=>i.s.trim()).filter(Boolean).join(' ').replace(/\s+/g,' ') }
+  return L }
+/* linha digitável: boleto bancário (47 dígitos) ou convênio/concessionária (48) */
+const m10=s=>{let k=0,p=2;for(let i=s.length-1;i>=0;i--){let v=+s[i]*p;k+=v>9?v-9:v;p=3-p}return(10-k%10)%10};
+function codigo(t){
+  let m=t.match(/(\d{5})\.?\s?(\d{5})\s+(\d{5})\.?\s?(\d{6})\s+(\d{5})\.?\s?(\d{6})\s+(\d)\s+(\d{14})(?!\d)/);
+  if(m){ const c=[m[1]+m[2],m[3]+m[4],m[5]+m[6]]; const ok=c.every(x=>m10(x.slice(0,-1))===+x.slice(-1));
+    const f=+m[8].slice(0,4),v=+m[8].slice(4)/100; let venc=null;
+    if(f){ const base=f>=9000?Date.UTC(1997,9,7)+f*864e5:Date.UTC(2025,1,22)+(f-1000)*864e5; venc=new Date(base).toISOString().slice(0,10) }
+    return {ok,valor:v||null,venc} }
+  m=t.match(/(?<!\d)(8\d{10})[\s.-]*(\d)\s+(\d{11})[\s.-]*(\d)\s+(\d{11})[\s.-]*(\d)\s+(\d{11})[\s.-]*(\d)(?!\d)/);
+  if(m){ const d=m[1]+m[3]+m[5]+m[7]; const mod10='67'.includes(d[2]); const ok=!mod10||[1,3,5,7].every(i=>m10(m[i])===+m[i+1]);
+    return {ok,valor:'68'.includes(d[2])?+d.slice(4,15)/100:null,venc:null} }
+  return null }
+function orcamento(its,W,y0,y1){
+  const cats=[]; let cur=null,total=null; const pega=n=>{let c=cats.find(c=>c.nome===n); if(!c)cats.push(c={nome:n,itens:[]}); return c};
+  const reV=new RegExp('^(.*?)\\s*('+DIN+')$');
+  col: for(const [a,b] of [[0,.4*W],[.4*W,.74*W]]){
+    for(const l of linhas(its.filter(i=>i.x0>=a&&i.x0<b&&i.y>y0+3&&i.y<y1-3))){
+      const t=l.t; if(/^MENSAGEM/i.test(t)) continue col;
+      const m=t.match(reV);
+      if(m){ const v=num(m[2]),d=m[1].replace(/\s*-\s*$/,'').trim();
+        if(/^Total Geral/i.test(d)){total=v;continue}
+        if(d&&cur)cur.itens.push([d,v]) }
+      else if(t.length>4&&t===t.toUpperCase()&&/[A-Z]{4}/.test(semAc(t))&&!/[\d:]/.test(t)) cur=pega(t);
+      else if(cur&&cur.itens.length&&a===0) cur.itens[cur.itens.length-1][0]+=' '+t } }
+  const AC={funcionarios:'funcionários',bancarias:'bancárias',poupancas:'poupanças'}; const nm=s=>{s=s.toLowerCase().replace(/funcionarios|bancarias|poupancas/g,x=>AC[x]);return s[0].toUpperCase()+s.slice(1)};
+  return {total,cats:cats.filter(c=>c.itens.length).map(c=>({nome:nm(c.nome),itens:c.itens,sub:r2(c.itens.reduce((a,i)=>a+i[1],0))}))} }
+function condominio(its,W,txt,L){
+  const c={tipo:'condominio'},av=[]; const H=L.find(l=>/PREVIS.O DE OR.AMENTO/i.test(l.t)),K=L.find(l=>/COMPOSI..O DA ARRECADA/i.test(l.t));
+  let m=txt.match(/(?:OR.AMENTO|ARRECADA..O)\s*[-–—]\s*(\d{2})\/(\d{4})/i); if(m)c.ref=`${m[2]}-${m[1]}`;
+  if(K){ const P=L.find(l=>l.y>K.y&&/^Pagador/i.test(l.t)); let outros=0;
+    for(const l of linhas(its.filter(i=>(i.x0<.5*W||i.x0<.555*W&&new RegExp('^'+DIN+'$').test(i.s.trim()))&&i.y>K.y+3&&i.y<(P?P.y-2:K.y+90)))){
+      const v=l.t.match(new RegExp('('+DIN+')$')); if(!v)continue; const n=num(v[1]);
+      if(/Condom.nio.{0,4}Ref|^Taxa de Cond/i.test(l.t)&&c.taxa==null)c.taxa=n;
+      else if(/.gua Quente/i.test(l.t)){c.agua=n; const q=l.t.match(/\(\s*(\d+,\d+)\s*m/i); if(q)c.m3=num(q[1])}
+      else if(/Fundo de/i.test(l.t))c.fundo=n; else outros+=n }
+    c.outros=r2(outros) }
+  m=txt.match(/\bAnt(?:erior)?:?\s*(\d+,\d+)/i); if(m)c.lidAnt=num(m[1]); m=txt.match(/Atual:?\s*(\d+,\d+)/i); if(m)c.lidAtu=num(m[1]);
+  if(H&&K){ const o=orcamento(its,W,H.y,K.y); if(o.cats.length){
+    const s=r2(o.cats.reduce((a,k)=>a+k.itens.reduce((x,i)=>x+i[1],0),0));
+    if(o.total!=null&&Math.abs(s-o.total)<=.05) c.orc=o; else av.push(o.total==null?'O orçamento do prédio veio sem o Total Geral e ficou de fora. O boleto pode ser gravado mesmo assim.':'O orçamento do prédio não fechou com o Total Geral impresso e ficou de fora. O boleto pode ser gravado mesmo assim.') } }
+  if(c.m3==null&&c.lidAnt!=null&&c.lidAtu!=null)c.m3=r2(c.lidAtu-c.lidAnt);
+  c.total=r2((c.taxa||0)+(c.agua||0)+(c.fundo||0)+(c.outros||0))||null;
+  m=txt.match(/Ap.s o (\d\d)\/(\d\d)\/(\d{4})/i); if(m)c.venc=iso(m[1],m[2],m[3]);
+  return {c,av} }
+function energia(txt,L){
+  const c={tipo:'energia'},av=[]; const um=new RegExp(DIN,'g');
+  const val=re=>{let s=null;for(const l of L){const m=l.t.match(re);if(!m)continue;const v=l.t.slice(m.index+m[0].length).replace(/^.*?\bkWh\s+[\d.]+(?:,\d+)?\s+-?\d+,\d{4,6}(?=\s)/i,'').match(um);if(v)s=(s||0)+num(v[0])}return s==null?null:r2(s)};
+  let m=txt.match(/(?<![\d\/])(\d{2})\/(\d{4})\s+(\d{2})\/(\d{2})\/(\d{4})\s+R?\$?\s*([\d.]+,\d{2})/);
+  if(m){c.ref=`${m[2]}-${m[1]}`;c.venc=iso(m[3],m[4],m[5]);c.total=num(m[6])}
+  else{ m=txt.match(/REF[^\n]{0,40}?(\d{2})\/(\d{4})/i)||txt.match(/(?<![\d\/])(0[1-9]|1[0-2])\/(20\d\d)(?!\d)/); if(m)c.ref=`${m[2]}-${m[1]}`;
+    m=txt.match(/vencimento[\s\S]{0,120}?(\d\d)\/(\d\d)\/(\d{4})/i); if(m)c.venc=iso(m[1],m[2],m[3]);
+    m=txt.match(/total a pagar[\s\S]{0,120}?R?\$?\s*(\d[\d.]*,\d{2})/i); if(m)c.total=num(m[1]) }
+  const te=val(/ENERGIA EL[A-Z.]* CONSUMO/i),us=val(/ENERGIA EL[A-Z.]* USO (?:DO )?SIST[A-Z.]*/i);
+  if(te!=null||us!=null)c.energia=r2((te||0)+(us||0));
+  c.bandeira=val(/ENERGIA CONS[A-Z.]* B[A-Z.]*\s*(?:AMARELA|VERM\w*|ESC\w*)?(?:\s*P\d)?/i)||0;
+  c.cip=val(/(?:CONT\w*\.? )?ILUM\w*\.? P[UÚ]B\w*/i)||0;
+  const it=val(/ITAIPU/i); c.itaipu=it?-Math.abs(it):0;
+  m=txt.match(/ENERGIA EL[A-Z.]* CONSUMO\s*(?:kWh)?\s*(\d+)(?![\d,.])/i); if(m)c.fat=+m[1];
+  for(const l of L){ const q=l.t.match(/kWh.*?(?<![\d,.])(\d{1,6})\s+(\d{1,6})\s+(\d+(?:,\d+)?)\s+(\d{1,5})\s*$/i);
+    if(q&&Math.abs(Math.abs(q[2]-q[1])*num(q[3])-q[4])<1.5){c.med=+q[4];break} }
+  if(c.med==null&&c.fat!=null){c.med=c.fat;av.push('Não achei a leitura do medidor; repeti o consumo faturado. Confira.')}
+  m=txt.match(/(\d\d)\/(\d\d)\/(\d{4})\s+(\d\d)\/(\d\d)\/(\d{4})\s+(\d{2})(?!\d)/); if(m&&+m[7]>=15&&+m[7]<=60)c.dias=+m[7];
+  m=txt.match(/\b(mono|bi|tri)f[aá]sic/i); if(m)c.lig=m[1].toLowerCase()+'fásica';
+  c.band=[...new Set((txt.match(/VERDE|AMARELA|VERMELHA/gi)||[]).map(s=>s[0].toUpperCase()+s.slice(1).toLowerCase()))].join(' + ')||(c.bandeira?'':'Verde');
+  if(c.total!=null&&c.energia!=null)c.outros=r2(c.total-c.energia-c.bandeira-c.cip-c.itaipu); else c.outros=0;
+  if(c.outros)av.push('Há uma diferença entre os itens reconhecidos e o total; ficou em "Outros".');
+  return {c,av} }
+/* a Ultragaz mistura ponto e vírgula decimais: o último separador é sempre o decimal */
+const dec=s=>{const i=Math.max(s.lastIndexOf('.'),s.lastIndexOf(','));return i<0?+s:+(s.slice(0,i).replace(/[.,]/g,'')+'.'+s.slice(i+1))};
+function gas(txt){
+  const c={tipo:'gas'},av=[]; let m=txt.match(/\d\d\/(\d\d)\/(\d{4})\s+(\d\d)\/(\d{4})\s+(\d\d)\/(\d\d)\/(\d{4})\s+(\d+(?:[.,]\d+)*)(?![\d,.])/);
+  if(m){c.ref=`${m[2]}-${m[1]}`;c.venc=iso(m[5],m[6],m[7]);c.total=dec(m[8]);
+    /* a referência acompanha o mês de emissão; em jan/2026 a Ultragaz imprimiu 12/2025 */
+    if(m[1]!==m[3]||m[2]!==m[4]){c.obs=`Impressa como ${m[3]}/${m[4]}, emitida em ${m[1]}/${m[2]}`;av.push(c.obs+'. Usei o mês da emissão.')} }
+  if(/BOLETO PAGO/i.test(txt))c.pago=true;
+  const h=[...txt.matchAll(/(\d\d)\/(\d\d)\/(\d{4})\s+(\d+,\d{3})\s+(\d+,\d{3})\s+(\d+,\d{3})\s+(\d+,\d{3})/g)].map(x=>({d:iso(x[1],x[2],x[3]),a:dec(x[4]),b:dec(x[5]),m3:dec(x[6]),kg:dec(x[7])})).sort((a,b)=>a.d<b.d?1:-1);
+  if(h[0]){ c.lidAnt=h[0].a;c.lidAtu=h[0].b;c.m3=h[0].m3;c.kg=h[0].kg;
+    if(c.ref){ const [y,k]=c.ref.split('-').map(Number); c.hist=Object.fromEntries(h.slice(1).map((x,i)=>[new Date(Date.UTC(y,k-2-i,1)).toISOString().slice(0,7),x.kg])) } }
+  else av.push('Não consegui ler o histórico de consumo.');
+  m=txt.match(/(?<![\d.,])(\d[.,]\d{1,3})\s+(\d{1,3}[.,]\d{2,4})\s+\d+[.,]\d{3}\s+\d+[.,]\d{3}/); if(m)c.preco=dec(m[2]);
+  m=txt.match(/(?<![\d.,\/])(\d{2})\s+\d{3,8}\s+\d\d\/\d\d\/\d{4}/); if(m)c.dias=+m[1];
+  if(c.kg&&c.preco&&c.total)c.outros=Math.abs(c.total-c.kg*c.preco)<.02?0:r2(c.total-c.kg*c.preco); else c.outros=0;
+  m=txt.match(/Desconto Comercial\D*?(-?\d+,\d{2})/i); if(m&&Math.abs(Math.abs(num(m[1]))+c.outros)<.02)c.obs=[c.obs,'Desconto comercial de R$ '+m[1].replace('-','')].filter(Boolean).join('. ');
+  else if(c.outros)av.push('O total difere de quilos × preço; a diferença ficou em "Outros".');
+  return {c,av} }
+function agua(txt){
+  const c={tipo:'agua'},av=[],D='(\\d\\d)\\/(\\d\\d)\\/(\\d{4})';
+  let m=txt.match(new RegExp('(?<![\\d\\/])(\\d{2})\\s+'+D+'\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d{2})\\/(\\d{4})'));
+  if(m){c.dias=+m[1];c.leit=iso(m[2],m[3],m[4]);c.lidAnt=+m[5];c.lidAtu=+m[6];c.m3=+m[7];c.ref=`${m[9]}-${m[8]}`} else av.push('Não consegui ler a leitura e o consumo.');
+  m=txt.match(new RegExp(D+'\\s+('+DIN+')\\s+('+DIN+')\\s+('+DIN+')\\s+('+DIN+')'));
+  if(m){c.prox=iso(m[1],m[2],m[3]);c.agua=num(m[4]);c.esgoto=num(m[5]);c.serv=num(m[6]);c.total=num(m[7])}
+  m=txt.match(new RegExp('(?<![\\d\\/])(\\d{2})\\/(\\d{4})\\s+'+D+'\\s+('+DIN+')')); if(m){c.ref??=`${m[2]}-${m[1]}`;c.venc=iso(m[3],m[4],m[5]);c.total??=num(m[6])}
+  const L=txt.split('\n'), h=L.findIndex(l=>/^(\d\d\/\d\d\s+){5,}\d\d\/\d\d$/.test(l.trim()));
+  if(h>=0){const a=L[h].trim().split(/\s+/),b=(L[h+1]||'').trim().split(/\s+/); if(a.length===b.length&&b.every(x=>/^(\d+|-+)$/.test(x)))c.hist=Object.fromEntries(a.map((x,i)=>['20'+x.slice(3)+'-'+x.slice(0,2),b[i]]).filter(x=>/\d/.test(x[1])).map(([k,v])=>[k,+v]))}
+  /* na fatura de dezembro a Sanepar imprime a próxima leitura com o ano velho */
+  if(c.prox&&c.leit&&c.prox<c.leit)c.prox=(+c.prox.slice(0,4)+1)+c.prox.slice(4);
+  if(/FATURA PAGA/i.test(txt))c.pago=true;
+  m=txt.match(new RegExp('DEV\\w*\\.? PRECAT[^\\n]*?R\\$\\s*('+DIN+')','i')); if(m)c.dev=num(m[1]);
+  c.quit=[]; L.forEach(l=>{const q=l.trim().match(/^(20\d\d)\s+((?:PAGO|X|-+)(?:\s+(?:PAGO|X|-+)){11})$/); if(q)q[2].split(/\s+/).forEach((s,i)=>{if(s==='PAGO')c.quit.push(`${q[1]}-${String(i+1).padStart(2,'0')}`)})});
+  c.faixas=L.map(l=>l.trim().match(new RegExp('^(.*?(?:M3|M.NIMO))\\s+(\\d+)\\s+(?:'+DIN+'\\s+)?('+DIN+')\\s+('+DIN+')$','i'))).filter(Boolean).map(x=>[x[1].replace(/^RES\s+/i,'').toLowerCase(),+x[2],num(x[3]),num(x[4])]);
+  return {c,av} }
+const NOMES=['Compagas','Claro','Vivo','TIM','Sky','Ligga','Net','IPTU','Netflix','Unimed'];
+function outra(txt){
+  const c={tipo:'outra',nome:NOMES.find(n=>new RegExp('\\b'+n+'\\b','i').test(txt))||''};
+  let m=txt.match(/vencimento[\s\S]{0,160}?(\d\d)\/(\d\d)\/(\d{4})/i); if(m)c.venc=iso(m[1],m[2],m[3]);
+  m=txt.match(/(?:total a pagar|valor do documento|valor total|total da fatura)[\s\S]{0,160}?(\d[\d.]*,\d{2})/i); if(m)c.total=num(m[1]);
+  m=txt.match(/(?:refer.ncia|m.s\/ano|ref\.?)[\s\S]{0,60}?(?<![\d\/])(0[1-9]|1[0-2])\/(20\d\d)/i); if(m)c.ref=`${m[2]}-${m[1]}`;
+  return {c,av:['Modelo de conta sem leitor próprio: peguei só vencimento, valor e referência. Confira.']} }
+function ler(its,W){
+  const L=linhas(its),txt=L.map(l=>l.t).join('\n');
+  const r=/PREVIS.O DE OR.AMENTO|COMPOSI..O DA ARRECADA/i.test(txt)?condominio(its,W,txt,L):/SANEPAR/i.test(txt)&&/FAIXAS DE CONSUMO|ESGOTO/i.test(txt)?agua(txt):/ULTRAGAZ|GLP GRANEL|Consumo de G.s/i.test(txt)?gas(txt):/kWh/i.test(txt)?energia(txt,L):outra(txt);
+  const k=codigo(txt),c=r.c;
+  if(k&&k.ok){ if(k.venc){ if(c.venc&&c.venc!==k.venc)r.av.push(`Vencimento lido (${c.venc}) difere do código do boleto (${k.venc}).`); c.venc=c.venc||k.venc }
+    if(k.valor){ if(c.total!=null&&Math.abs(c.total-k.valor)>.009){ r.av.push(`O valor lido (${c.total.toFixed(2)}) difere do código do boleto (${k.valor.toFixed(2)}). Ficou o do código.`); c.total=k.valor } else { c.total=k.valor; r.prova=true } } }
+  if(!r.prova&&c.total!=null&&!(txt.match(new RegExp(DIN,'g'))||[]).some(x=>num(x)===c.total)&&!txt.split(/\s+/).includes(String(c.total)))r.av.push('O total calculado não aparece escrito no PDF. Algum valor pode ter sido lido errado.');
+  if(!c.ref&&c.venc){c.ref=c.venc.slice(0,7);r.av.push('Referência não encontrada; usei o mês do vencimento.')}
+  if(c.tipo==='condominio')for(const k of ['taxa','agua','fundo'])if(c[k]==null)r.av.push(`Não consegui ler: ${{taxa:'taxa',agua:'água quente',fundo:'fundo de reserva'}[k]}.`);
+  return {conta:c,avisos:r.av,prova:!!r.prova,texto:txt} }
+return {ler,num,r2,codigo}
+})();
+if(typeof module!=='undefined')module.exports=Leitor;
