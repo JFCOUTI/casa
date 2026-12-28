@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), {num,r2}=Leitor;
-const ANO_INICIAL='2026', VERSAO='17', CHAVE='casa-app-dados';
+const ANO_INICIAL='2026', VERSAO='18', CHAVE='casa-app-dados';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
@@ -244,42 +244,83 @@ function vDia(){
     +`<details class="sm" data-dia="${o.t}" ${abertasDia.has(o.t)?'open':''} style="margin-top:8px"><summary class="mut">Ver conta a conta e digitar a data da leitura</summary><div class="tw"><table><thead><tr><th class="l">Referência</th><th class="l">Data da leitura</th><th>De</th><th>Até</th><th>Dias</th><th>${o.un}</th><th>Por dia</th><th class="l">Base</th></tr></thead><tbody>${o.ps.map(p=>`<tr><td class="l">${mesTxt(p.c.ref)}</td><td class="l"><input type="date" class="dt" data-leit="${esc(id(p.c))}" value="${esc(p.c.leit||'')}" aria-label="Data da leitura de ${mesTxt(p.c.ref)}, ${o.nome}"></td><td>${dBR(sD(p.ini))}</td><td>${dBR(sD(p.fim))}</td><td>${p.dias}</td><td>${fx(p.q,o.d)}</td><td><b>${o.dia(p.v)}</b></td><td class="l">${p.base}</td></tr>`).join('')}</tbody></table></div></details>`)}).join('')}
   ${card('Consumo rateado em cada mês','O consumo de cada dia somado do dia 1º ao último dia do mês. Assim os meses ficam comparáveis, seja qual for o dia da leitura.',`<div class="tw"><table><thead><tr><th class="l">Mês</th>${T.map(o=>`<th>${o.nome} (${o.un})</th>`).join('')}</tr></thead><tbody>${MES.map((m,i)=>T.some(o=>o.mes[i].n)?`<tr><td class="l">${m}/${ano}</td>${T.map(o=>{const x=o.mes[i];return `<td>${x.n?fx(x.q,o.t==='gas'?2:o.t==='energia'?0:1)+(x.n<dm1[i]?` <span class="flag">${x.n} de ${dm1[i]} dias</span>`:''):'–'}</td>`}).join('')}</tr>`:'').join('')}</tbody></table></div>`,'wide')}</div>` }
 
+/* ---------- medicamentos: ficam só no aparelho e no backup ---------- */
+const AVISO_DIAS=10, meds=()=>mem.meds??=[], chMed=m=>[m.nome,m.dose||'',m.para||''].join('|').trim().toLowerCase(), hojeN=()=>{const d=new Date();return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DIA)};
+const frac=s=>{s=String(s??'').trim(); if(!s)return null; const m=s.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/), v=m?(+m[1]||0)+m[2]/m[3]:/^\d+([.,]\d+)?$/.test(s)?+s.replace(',','.'):NaN; return isFinite(v)?v:NaN};
+const qtd=v=>({.25:'1/4',.5:'1/2',.75:'3/4'})[v]||v.toLocaleString('pt-BR',{maximumFractionDigits:2});
+const resta=m=>m.est==null?null:Math.max(0,m.est-(m.dia||0)*Math.max(0,hojeN()-nD(m.estEm))), sobra=m=>m.est==null||!m.dia?null:Math.floor(resta(m)/m.dia+1e-9);
+const acaba=m=>{const d=sobra(m);return d!=null&&d<=AVISO_DIAS}, custo=m=>m.preco&&m.cx&&m.dia?m.preco/m.cx*m.dia*30:null, nomeM=m=>m.nome+(m.dose?' '+m.dose:'');
+let medEd=null, colando=false;
+/* Lista copiada de um aplicativo de notas: "Nome 50 com 30 (observação);", uma por linha. */
+function lerLista(t){ const o=[]; for(let l of t.split(/\n|;/)){ l=l.replace(/^[\s\-–•*☐☑✓✔□]*(\[[ xX]?\])?\s*/,'').replace(/[<>]/g,'').trim(); if(!l||/:$/.test(l))continue;
+    let q=l.match(/^com\s+(\d+)/i); if(q&&o.length&&!o.at(-1).cx){o.at(-1).cx=+q[1];continue}
+    const m={},ob=[]; l=l.replace(/\(([^)]*)\)/g,(_,x)=>{ob.push(x.trim());return ' '}); q=l.match(/^(\d{1,2})\s+(?=[A-Za-zÀ-ú])/); if(q){ob.push(`Na lista estava "${q[1]}" antes do nome`);l=l.slice(q[0].length)}
+    q=l.match(/\s+com\s+(\d+)\b.*$/i); if(q){m.cx=+q[1];l=l.slice(0,q.index)} l=l.replace(/\s+/g,' ').trim();
+    q=l.match(/^(.*?[^\d\s].*?)\s+(\d+(?:[.,]\d+)?\s*(?:mg|mcg|g|ml|ui|%)?(?:\s+[A-Z]{2,3})?)$/i); if(q){m.nome=q[1];m.dose=q[2]}else m.nome=l; if(ob.length)m.obs=ob.join('. '); if(m.nome)o.push(m) } return o }
+function vMeds(){
+  const l=meds().map((m,i)=>[m,i]), cp=l.filter(([m])=>m.compra||acaba(m)), ct=l.filter(([m])=>custo(m)!=null), ord=l.slice().sort(([a],[b])=>(sobra(a)??1e9)-(sobra(b)??1e9)||a.nome.localeCompare(b.nome,'pt'));
+  const f=(k,t,v,x='')=>`<label>${t}<input data-m="${k}" value="${esc(v??'')}" ${x}></label>`, e=medEd==null?null:medEd<0?{}:meds()[medEd], num2=v=>v==null?'':String(v).replace('.',',');
+  const form=e?`<div class="card wide" id="f-med"><h2>${medEd<0?'Novo medicamento':'Editar '+esc(nomeM(e))}</h2><div class="form">${f('nome','Nome',e.nome)}${f('dose','Dose impressa na caixa',e.dose)}${f('cx','Unidades por caixa',num2(e.cx),'inputmode="numeric"')}${f('dia','Quantas por dia (aceita 1/4)',e.dia==null?'':qtd(e.dia).replace(/\./g,''))}${f('est','Quantas tenho hoje',e.est==null?'':num2(r2(resta(e))),'inputmode="decimal"')}${f('preco','Preço da caixa (R$)',e.preco==null?'':fx(e.preco),'inputmode="decimal"')}${f('hora','Horários',e.hora)}${f('para','Para quem',e.para)}${f('obs','Observação',e.obs)}</div><div class="acts"><button class="pri" data-ms>Gravar</button><button data-mc>Cancelar</button></div></div>`:'';
+  const cola=colando?`<div class="card wide"><h2>Colar lista</h2><p class="mut sm">Uma por linha, como "Nome 50 com 30". Os que já existem são pulados.</p><textarea id="t-lista" rows="8" aria-label="Lista de medicamentos"></textarea><div class="acts" style="margin-top:10px"><button class="pri" data-ml>Incluir</button><button data-mc>Cancelar</button></div></div>`:'';
+  const item=([m,i])=>{const d=sobra(m),r=resta(m); const st=d!=null?`<span class="${d<=AVISO_DIAS?'flag':'okl'}">${d?`dá até ${dBR(sD(hojeN()+d-1))} (${qt(d,'dia')})`:'acabou'}</span>`:r!=null?`<span class="mut">tem ${qtd(r)}; informe quantas por dia</span>`:'<span class="mut">sem estoque informado</span>';
+    return `<li><div class="mt"><b>${esc(m.nome)}</b>${m.dose?` <span>${esc(m.dose)}</span>`:''}${m.para?` <span class="mut sm">· ${esc(m.para)}</span>`:''}</div><p class="mut sm">${[m.cx?`caixa com ${qtd(m.cx)}`:'',m.dia?`${qtd(m.dia)} por dia`:'',m.hora?esc(m.hora):'',d!=null?`tem ${qtd(r2(r))}`:'',custo(m)!=null?brl(custo(m))+' por mês':''].filter(Boolean).join(' · ')}</p>${m.obs?`<p class="mut sm">${esc(m.obs)}</p>`:''}<p class="sm">${st}</p>
+    <div class="acts"><button class="sit ${m.compra?'':'ok'}" data-mq="${i}" aria-pressed="${!!m.compra}">${m.compra?'✓ Na lista de compras':'Pôr na lista de compras'}</button><button class="lnk" data-mb="${i}">Comprei uma caixa</button><button class="lnk" data-me="${i}">Editar</button><button class="lnk" data-mx="${i}">Excluir</button></div></li>`};
+  const pc=cp.filter(([m])=>m.preco);
+  return `<div class="grid"><div class="card wide"><div class="acts"><button class="pri" data-mn>Incluir medicamento</button><button data-mp>Colar lista</button></div></div>${form}${cola}
+  ${l.length?`<div class="card wide kpis">${kpi('Medicamentos',l.length,'na lista')}${kpi('Acabando',l.filter(([m])=>acaba(m)).length||'Nenhum',`em até ${AVISO_DIAS} dias`)}${kpi('Para comprar',cp.length||'Nada',pc.length?`${brl(soma(pc,([m])=>m.preco))}${pc.length<cp.length?` em ${pc.length} com preço`:''}`:'')}${kpi('Custo por mês',ct.length?brl(soma(ct,([m])=>custo(m))):'–',ct.length?`de ${ct.length} com preço e dose; fora do custo da casa`:'informe preço e quantas por dia')}</div>
+  ${cp.length?card('Para comprar','Os marcados e os que acabam em até '+AVISO_DIAS+' dias',`<ul class="pts">${cp.map(([m])=>`<li><b>${esc(nomeM(m))}</b>${m.cx?` com ${qtd(m.cx)}`:''}${acaba(m)?' <span class="flag">acabando</span>':''}</li>`).join('')}</ul><div class="acts" style="margin-top:14px"><button data-mk>Copiar lista</button></div>`,'wide'):''}
+  ${card('Meus medicamentos','O estoque baixa sozinho a cada dia, pela quantidade informada. O aplicativo não toca alarme.',`<ul class="meds">${ord.map(item).join('')}</ul>`,'wide')}`:`<div class="card wide"><h2>Nenhum medicamento</h2><p class="mut">Inclua um a um ou cole a lista do aplicativo de notas. Tudo fica só neste aparelho e no teu backup.</p></div>`}</div>` }
+function cliqueMed(b){ const d=b.dataset,l=meds(),fim=()=>{medEd=null;colando=false;gravarMem()}, sobe=s=>{desenhar();$(s)?.scrollIntoView({block:'center'});$(s)?.focus({preventScroll:true})};
+  if('mn' in d){medEd=-1;colando=false;sobe('[data-m=nome]')} else if('mp' in d){colando=true;medEd=null;sobe('#t-lista')} else if('mc' in d){medEd=null;colando=false;desenhar()}
+  else if('me' in d){medEd=+d.me;colando=false;sobe('[data-m=nome]')}
+  else if('mq' in d){const m=l[+d.mq];m.compra=!m.compra;gravarMem();$(`[data-mq="${d.mq}"]`)?.focus({preventScroll:true})}
+  else if('mb' in d){const m=l[+d.mb]; if(!m.cx)return avisar('Informe antes quantas unidades vêm na caixa, em Editar.'); m.est=(resta(m)||0)+m.cx;m.estEm=sD(hojeN());m.compra=false;gravarMem();avisar(`${nomeM(m)}: agora tem ${qtd(r2(m.est))}.`)}
+  else if('mx' in d){const m=l[+d.mx]; if(confirm(`Excluir ${nomeM(m)}?`)){l.splice(+d.mx,1);fim()}}
+  else if('mk' in d){const t=l.filter(m=>m.compra||acaba(m)).map(m=>nomeM(m)+(m.cx?` com ${qtd(m.cx)}`:'')).join('\n'); (navigator.clipboard?.writeText(t)??Promise.reject()).then(()=>avisar('Lista copiada.'),()=>avisar('O navegador não deixou copiar.'))}
+  else if('ml' in d){const n=lerLista($('#t-lista').value),ja=new Set(l.map(chMed)),v=n.filter(m=>!ja.has(chMed(m))&&ja.add(chMed(m))); if(!n.length)return avisar('Não encontrei medicamentos nesse texto.'); l.push(...v); fim(); avisar(`${qt(v.length,'medicamento')} na lista.${n.length>v.length?` Pulei ${n.length-v.length} que já estavam.`:''}`)}
+  else if('ms' in d){const g=k=>$(`[data-m=${k}]`).value.replace(/[<>]/g,'').trim(),a=medEd<0?{}:l[medEd],m={...a}; for(const k of ['nome','dose','hora','para','obs']){const v=g(k);if(v)m[k]=v;else delete m[k]}
+    for(const [k,t] of [['cx','unidades por caixa'],['dia','quantas por dia'],['est','quantas tenho']]){const v=frac(g(k)); if(Number.isNaN(v))return avisar(`Confira o campo "${t}".`); if(v==null)delete m[k];else m[k]=v}
+    const p=g('preco'); if(p){m.preco=num(p);if(!(m.preco>0))return avisar('Confira o preço.')}else delete m.preco;
+    if(!m.nome)return avisar('Falta o nome.'); if(l.some((x,i)=>i!==medEd&&chMed(x)===chMed(m)))return avisar('Esse medicamento já está na lista.'); if(m.est==null)delete m.estEm;else m.estEm=sD(hojeN()); if(medEd<0)l.push(m);else l[medEd]=m; fim(); avisar(nomeM(m)+' gravado.')} }
+
 /* ---------- navegação ---------- */
-const ABAS={casa:['Casa',vCasa],condominio:['Condomínio',vCond],energia:['Energia',vEner],gas:['Gás',vGas],pais:['Pais',vPais],dia:['Por dia',vDia],importar:['Importar',null]};
+const ABAS={casa:['Casa',vCasa],condominio:['Condomínio',vCond],energia:['Energia',vEner],gas:['Gás',vGas],pais:['Pais',vPais],dia:['Por dia',vDia],meds:['Remédios',vMeds],importar:['Importar',null]};
 $('nav').innerHTML=Object.entries(ABAS).map(([k,[t]])=>`<button role="tab" data-aba="${k}">${t}</button>`).join('');
 function desenhar(){
   const anos=[...new Set(contas.map(c=>mesDe(c).slice(0,4)))].sort(); if(!anos.includes(ano))ano=[...new Set(contas.map(c=>c.ref.slice(0,4)))].sort().at(-1)||anos.at(-1)||String(new Date().getFullYear()); if(!anos.length)anos.push(ano);
   $('#f-ano').innerHTML=anos.map(a=>`<option ${a===ano?'selected':''}>${a}</option>`).join('');
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.aba===aba));
-  const im=aba==='importar',ps=aba==='pais'; $('#imp').hidden=!im; $('#imp-p').hidden=!ps; $('#conf').hidden=!im&&!ps; if(ps)$('#imp-p').innerHTML=zonaH('agua',ZP.agua); $('#main').hidden=im; $('#filt').hidden=im; $('#f-base').parentElement.hidden=aba==='dia';
-  $('#pend').hidden=!(mem.sujo&&contas.length);
+  const im=aba==='importar',ps=aba==='pais'; $('#imp').hidden=!im; $('#imp-p').hidden=!ps; $('#conf').hidden=!im&&!ps; if(ps)$('#imp-p').innerHTML=zonaH('agua',ZP.agua); $('#main').hidden=im; $('#filt').hidden=im||aba==='meds'; $('#f-base').parentElement.hidden=aba==='dia';
+  $('#pend').hidden=!(mem.sujo&&(contas.length||mem.meds?.length));
   $('#sub').textContent=(n=>`${contas.length-n} contas da casa${n?` e ${n} dos pais`:''} · versão ${VERSAO}`)(contas.filter(c=>c.tipo==='agua').length);
-  filaG=[]; if(im)desZonas(); else{ $('#main').innerHTML=!contas.length&&!ps?INICIO:ABAS[aba][1](); pintarTudo() } }
+  filaG=[]; if(im)desZonas(); else{ $('#main').innerHTML=!contas.length&&!ps&&aba!=='meds'?INICIO:ABAS[aba][1](); pintarTudo() } }
 const INICIO=`<div class="card"><h2>Nenhuma conta neste aparelho</h2><p class="mut" style="margin:6px 0 14px">Carregue o arquivo com os teus dados ou importe os PDFs. Tudo fica guardado só aqui, neste aparelho.</p><div class="acts"><button class="pri" data-carregar>Carregar meus dados</button><button data-imp>Importar PDF</button></div></div>`;
 const irPara=(a,volta)=>{if(!volta&&a!==aba)history.pushState({a},'');aba=a;desenhar();scrollTo(0,0);const n=$('nav'),b=$('nav [aria-selected=true]');n.scrollLeft=b.offsetLeft-n.offsetLeft-(n.clientWidth-b.offsetWidth)/2};
 addEventListener('popstate',e=>irPara(e.state?.a||'casa',true));
 $('nav').onclick=e=>{const a=e.target.dataset.aba; if(a)irPara(a)};
 $('#b-imp').onclick=()=>irPara('importar');
 $('#f-ano').onchange=e=>{ano=e.target.value;desenhar()}; $('#f-base').onchange=e=>{base=e.target.value;desenhar()};
-$('#main').onclick=e=>{ const b=e.target.closest('button'); if(!b)return; const d=b.dataset; if('carregar' in d)return $('#b-carregar').click(); if('imp' in d)return irPara('importar');
+$('#main').onclick=e=>{ const b=e.target.closest('button'); if(!b)return; if(aba==='meds')return cliqueMed(b); const d=b.dataset; if('carregar' in d)return $('#b-carregar').click(); if('imp' in d)return irPara('importar');
   if(d.cat){abertas.has(d.cat)?abertas.delete(d.cat):abertas.add(d.cat);desenhar();[...document.querySelectorAll('[data-cat]')].find(x=>x.dataset.cat===d.cat)?.focus()}
   if(d.ed){const c=contas.find(c=>id(c)===d.ed);novaRev({conta:structuredClone(c),avisos:[],arq:'Editar conta',antigo:d.ed});irPara(c.tipo==='agua'?'pais':'importar')}
   if(d.pg){const c=structuredClone(contas.find(c=>id(c)===d.pg)); c.pago=!quitada(c); if(!c.pago)delete c.pagoEm; porConta(c); gravarMem(); [...document.querySelectorAll('[data-pg]')].find(x=>x.dataset.pg===d.pg)?.focus()}
   if(d.ex){const c=contas.find(c=>id(c)===d.ex);if(confirm(`Excluir ${TIPOS[c.tipo].toLowerCase()} de ${mesTxt(c.ref)}?`)){delete mem.add[d.ex];mem.rem.push(d.ex);gravarMem()}} };
 
 /* ---------- salvar cópia ---------- */
-$('#b-salvar').onclick=()=>{ if(!contas.length)return avisar('Ainda não há contas para guardar.');
+$('#b-salvar').onclick=()=>{ if(!contas.length&&!mem.meds?.length)return avisar('Ainda não há nada para guardar.');
   const a=new Date(),p=n=>String(n).padStart(2,'0'); mem.seq=(mem.seq||0)+1;
   const nome=`${p(mem.seq)}_CONTAS_DA_CASA_BACKUP_${p(a.getDate())}${p(a.getMonth()+1)}${a.getFullYear()}_${p(a.getHours())}${p(a.getMinutes())}.json`;
-  const l=document.createElement('a'); l.href=URL.createObjectURL(new Blob([JSON.stringify({app:'contas-da-casa',seq:mem.seq,gerado:a.toISOString(),contas,hist:mem.hist||{},tarifas:mem.tarifas||null})],{type:'application/json'}));
+  const l=document.createElement('a'); l.href=URL.createObjectURL(new Blob([JSON.stringify({app:'contas-da-casa',seq:mem.seq,gerado:a.toISOString(),contas,meds:mem.meds||[],hist:mem.hist||{},tarifas:mem.tarifas||null})],{type:'application/json'}));
   l.download=nome; l.click(); setTimeout(()=>URL.revokeObjectURL(l.href),60000); mem.sujo=false; gravarMem(false); avisar('Backup gerado: '+nome) };
 /* aceita o backup .json e também as versões antigas em .html, que trazem os dados dentro */
 async function carregar(f){ try{ let t=await f.text(); if(/^\s*</.test(t))t=new DOMParser().parseFromString(t,'text/html').querySelector('#dados')?.textContent||'';
     const d=JSON.parse(t,(k,v)=>typeof v==='string'?v.replace(/[<>]/g,''):v), l=(Array.isArray(d.contas)?d.contas:[]).filter(c=>c&&TIPOS[c.tipo]&&/^\d{4}-(0[1-9]|1[0-2])$/.test(c.ref)&&typeof c.total==='number'&&(c.tipo!=='outra'||typeof c.nome==='string'));
-    if(!l.length)throw 0; const rep=l.filter(c=>contas.some(x=>id(x)===id(c))).length;
+    const ms=(Array.isArray(d.meds)?d.meds:[]).filter(m=>m&&typeof m.nome==='string'&&m.nome).map(m=>{const n={}; for(const k of ['nome','dose','hora','para','obs'])if(typeof m[k]==='string'&&m[k])n[k]=m[k]; for(const k of ['cx','dia','est','preco'])if(typeof m[k]==='number'&&m[k]>=0)n[k]=m[k]; if(n.est!=null){if(/^\d{4}-\d\d-\d\d$/.test(m.estEm||''))n.estEm=m.estEm;else delete n.est} if(m.compra===true)n.compra=true; return n}), jm=new Map(meds().map(m=>[chMed(m),m])), repM=ms.filter(m=>jm.has(chMed(m))).length;
+    if(!l.length&&!ms.length)throw 0; const rep=l.filter(c=>contas.some(x=>id(x)===id(c))).length;
+    if(repM&&!confirm(`${repM} medicamentos do arquivo já estão no aplicativo e vão ser substituídos. Continuar?`))return;
     if(rep&&!confirm(`O arquivo tem ${l.length} contas e ${rep} já estão no aplicativo. As do arquivo vão substituir essas ${rep}. Continuar?`))return;
-    const vazia=!contas.length; l.forEach(c=>mem.add[id(c)]=c); mem.hist={...mem.hist,...d.hist}; if(Array.isArray(d.tarifas))mem.tarifas=d.tarifas; mem.seq=Math.max(mem.seq||0,+d.seq||+d.versao||0); if(vazia)mem.sujo=false;
-    ano=null; aba='casa'; if(gravarMem(!vazia))avisar(`${l.length} contas carregadas.`) }catch(e){ if(e)console.error(e); avisar('Não encontrei contas nesse arquivo. Escolha o backup .json ou uma versão .html das contas.') } }
+    const vazia=!contas.length&&!jm.size; ms.forEach(m=>jm.set(chMed(m),m)); mem.meds=[...jm.values()]; medEd=null; l.forEach(c=>mem.add[id(c)]=c); mem.hist={...mem.hist,...d.hist}; if(Array.isArray(d.tarifas))mem.tarifas=d.tarifas; mem.seq=Math.max(mem.seq||0,+d.seq||+d.versao||0); if(vazia)mem.sujo=false;
+    ano=null; aba=l.length?'casa':'meds'; if(gravarMem(!vazia))avisar(lista([l.length?`${l.length} contas`:'',ms.length?`${ms.length} medicamentos`:''].filter(Boolean))+(l.length?' carregadas.':' carregados.')) }catch(e){ if(e)console.error(e); avisar('Não encontrei contas nem medicamentos nesse arquivo. Escolha o backup .json ou uma versão .html das contas.') } }
 $('#b-carregar').onclick=()=>$('#arq-dados').click(); $('#arq-dados').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)carregar(f)};
 
 /* ---------- leitura de PDF ---------- */
