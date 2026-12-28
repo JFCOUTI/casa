@@ -10,7 +10,8 @@ Aplicativo para acompanhar condomínio, luz, gás e água mês a mês. Lê os PD
 3. Conta nova: **Importar PDF**, um arquivo, vários ou uma **pasta inteira**. São puladas as contas já lançadas com o mesmo valor e as anteriores a 2026 (`ANO_INICIAL` no `app.js`). No Android também dá para compartilhar o PDF direto para o aplicativo.
 4. Aba **Por dia**: consumo rateado pelos dias entre as leituras. Sem data de leitura, vale o mês de exercício; a data pode ser digitada em "Ver conta a conta".
 5. Aba **Remédios**: lista, estoque, compras, preços por farmácia e orçamento pela dose diária. Aceita uma lista colada do aplicativo de notas.
-6. Depois de gravar, toque em **Salvar backup**. Limpar os dados do navegador apaga as contas; o backup recupera.
+6. Aba **Assinaturas**: mensais, anuais e parcelas, com o custo por mês, as próximas cobranças e a previsão de 12 meses.
+7. Depois de gravar, toque em **Salvar backup**. Limpar os dados do navegador apaga as contas; o backup recupera.
 
 ## Arquivos
 - `index.html`, `app.js`: telas e gráficos

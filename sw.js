@@ -1,5 +1,5 @@
 /* Ao publicar mudanças, troque o número aqui e em VERSAO, no app.js: é ele que faz os aparelhos baixarem a versão nova. */
-const V = '22', CACHE = 'casa-v' + V, RECEBIDOS = 'casa-recebidos';
+const V = '23', CACHE = 'casa-v' + V, RECEBIDOS = 'casa-recebidos';
 const ARQS = ['./', 'app.js', 'parser.js', 'tema.js', 'manifest.webmanifest', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/mascara-512.png', 'icones/apple-180.png',
   'lib/z-pdf.bin', 'lib/z-pdfw.bin', 'lib/z-tess.bin', 'lib/z-tessw.bin', 'lib/z-core.bin', 'lib/z-por.bin'];
 
