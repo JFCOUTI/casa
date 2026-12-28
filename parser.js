@@ -119,8 +119,19 @@ function outra(txt){
   m=txt.match(/(?:total a pagar|valor do documento|valor total|total da fatura)[\s\S]{0,160}?(\d[\d.]*,\d{2})/i); if(m)c.total=num(m[1]);
   m=txt.match(/(?:refer.ncia|m.s\/ano|ref\.?)[\s\S]{0,60}?(?<![\d\/])(0[1-9]|1[0-2])\/(20\d\d)/i); if(m)c.ref=`${m[2]}-${m[1]}`;
   return {c,av:['Modelo de conta sem leitor próprio: peguei só vencimento, valor e referência. Confira.']} }
+/* fatura de cartão do Nubank: as compras vêm em blocos, um por pessoa, com o subtotal impresso */
+const MES={JAN:'01',FEV:'02',MAR:'03',ABR:'04',MAI:'05',JUN:'06',JUL:'07',AGO:'08',SET:'09',OUT:'10',NOV:'11',DEZ:'12'};
+function fatura(txt){
+  if(!/TRANSA..ES\s+DE \d\d [A-Z]{3}/.test(txt)||!/Nu Pagamentos|Nubank/i.test(txt))return null;
+  const m=txt.match(/FATURA\s+(\d\d) ([A-Z]{3}) (20\d\d)/)||txt.match(/vencimento:?\s*(\d\d) ([A-Z]{3}) (20\d\d)/i); if(!m||!MES[m[2]])return null;
+  const venc=iso(m[1],MES[m[2]],m[3]), V='([−–-]?)R\\$\\s?(\\d[\\d.]*,\\d{2})', val=(s,n)=>(s?-1:1)*num(n), g=[]; let dentro=false, cur=null;
+  const reI=new RegExp('^(\\d\\d) ([A-Z]{3}) (?:[•·.*\\s]+(\\d{4}) )?(.+?) '+V+'$'), reT=new RegExp('^(Compras de .+?|Pagamentos.*?|[^\\d=:]{4,60}?) '+V+'$');
+  for(const t of txt.split('\n')){ if(/TRANSA..ES\s+DE \d\d/.test(t)){dentro=true;continue} if(!dentro)continue;
+    let x=t.match(reI); if(x&&MES[x[2]]){ if(!cur)continue; const a=+m[3]-(MES[x[2]]>MES[m[2]]?1:0); cur.itens.push({d:iso(x[1],MES[x[2]],a),t:x[4].trim(),v:val(x[5],x[6]),...(x[3]?{c:x[3]}:{})}); continue }
+    x=t.match(reT); if(x&&g.at(-1)?.nome===x[1].trim())continue; /* o título se repete quando o bloco troca de página */ if(x)g.push(cur={nome:x[1].trim(),impresso:val(x[2],x[3]),itens:[]}) }
+  return {venc,ref:venc.slice(0,7),grupos:g.filter(x=>/^Compras de /.test(x.nome)).map(x=>({p:x.nome.replace(/^Compras de /,''),impresso:x.impresso,soma:r2(x.itens.reduce((s,i)=>s+i.v,0)),itens:x.itens}))} }
 function ler(its,W){
-  const L=linhas(its),txt=L.map(l=>l.t).join('\n');
+  const L=linhas(its),txt=L.map(l=>l.t).join('\n'), fa=fatura(txt); if(fa)return {conta:{tipo:'outra',nome:'',ref:fa.ref,venc:fa.venc},avisos:[],prova:false,texto:txt,fatura:fa};
   const r=/PREVIS.O DE OR.AMENTO|COMPOSI..O DA ARRECADA/i.test(txt)?condominio(its,W,txt,L):/SANEPAR/i.test(txt)&&/FAIXAS DE CONSUMO|ESGOTO/i.test(txt)?agua(txt):/ULTRAGAZ|GLP GRANEL|Consumo de G.s/i.test(txt)?gas(txt):/kWh/i.test(txt)?energia(txt,L):outra(txt);
   const k=codigo(txt),c=r.c;
   if(k&&k.ok){ if(k.venc){ if(c.venc&&c.venc!==k.venc)r.av.push(`Vencimento lido (${c.venc}) difere do código do boleto (${k.venc}).`); c.venc=c.venc||k.venc }
