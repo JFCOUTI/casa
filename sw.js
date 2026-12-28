@@ -1,11 +1,19 @@
-/* Ao publicar mudanças, troque o número em CACHE: é ele que faz os aparelhos baixarem a versão nova. */
-const CACHE = 'casa-v15', RECEBIDOS = 'casa-recebidos';
+/* Ao publicar mudanças, troque o número aqui e em VERSAO, no app.js: é ele que faz os aparelhos baixarem a versão nova. */
+const V = '16', CACHE = 'casa-v' + V, RECEBIDOS = 'casa-recebidos';
 const ARQS = ['./', 'app.js', 'parser.js', 'tema.js', 'manifest.webmanifest', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/mascara-512.png', 'icones/apple-180.png',
   'lib/z-pdf.bin', 'lib/z-pdfw.bin', 'lib/z-tess.bin', 'lib/z-tessw.bin', 'lib/z-core.bin', 'lib/z-por.bin'];
 
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting()));
-});
+/* O servidor pode entregar arquivo velho por alguns minutos depois de publicar. O ?v= evita isso,
+   e se mesmo assim o app.js vier de outra versão a instalação falha e o navegador tenta de novo depois. */
+async function instala() {
+  const rs = await Promise.all(ARQS.map(a => fetch(`${a}?v=${V}`, { cache: 'reload' })));
+  if (rs.some(r => !r.ok)) throw Error('arquivo não baixou');
+  if (!(await rs[ARQS.indexOf('app.js')].clone().text()).includes(`VERSAO='${V}'`)) throw Error('app.js de outra versão');
+  const c = await caches.open(CACHE);
+  await Promise.all(ARQS.map((a, i) => c.put(a, rs[i])));
+  await self.skipWaiting();
+}
+self.addEventListener('install', e => e.waitUntil(instala()));
 
 /* Só apaga caches antigos deste aplicativo: outros aplicativos usam o mesmo endereço. */
 self.addEventListener('activate', e => {
