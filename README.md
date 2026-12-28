@@ -17,3 +17,7 @@ Aplicativo para acompanhar condomínio, luz, gás e água mês a mês. Lê os PD
 - `parser.js`: leitura das contas
 - `sw.js`: uso sem internet (troque o número em `V` e o `VERSAO` do `app.js` a cada mudança publicada)
 - `lib/`: leitor de PDF e OCR, veja `lib/LICENCAS.md`
+
+## Campos
+
+Datas abrem o calendário. Os campos de valor e quantidade aceitam contas, como `120,50 + 33` ou `2 × 30`.
