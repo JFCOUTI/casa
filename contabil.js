@@ -45,6 +45,7 @@ function projeta(P){
   const nub=s=>/nubank/i.test((s.onde||'')+s.nome)?'Nubank':'Caixa', mAb=new Set(cobs().filter(c=>!c.hist).map(c=>c.venc.slice(0,7)));
   for(const {s,d} of cobrancas(h,fim,()=>true)){ if(s.rec){ev(antes(d),s.nome,s.valor);continue}
     if(s.paga){if(d>mf||s.nome===EMP||/empr/i.test(s.nome))ev(d,s.nome,-s.valor,nub(s)); if(!mAb.has(util(d).slice(0,7))&&!semPrazo(s.paga))ev(d,`${s.paga} devolve: ${s.nome}`,s.valor);continue}
+    if(/boleto|pix|d[eé]bito em conta/i.test(s.onde||'')){ev(d,s.nome,-s.valor,nub(s));continue} /* sai direto da conta, não espera a fatura */
     if(s.parc){if(d>mf)ev(d,s.nome,-s.valor,nub(s))} else ev(dia4(d.slice(0,7)),'Assinaturas do mês anterior',-s.valor) }
   cobs().filter(c=>cobFalta(c)>0).forEach(c=>ev(c.venc,`Receber de ${c.p}`,cobFalta(c)));
   const fut={}; cobFuturas().forEach(([r,x])=>{fut[r]=x.v}); for(const m in fut)if(m+'-04'>mf){ev(m+'-04','Parcelas no cartão adicional',-fut[m],'Nubank');ev(m+'-04','Devolução das parcelas do adicional',fut[m])}
