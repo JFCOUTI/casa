@@ -49,6 +49,10 @@ const totMens=()=>lanc().length||ext().length?soma(mensais(),g=>g.v):0;
 /* reembolso combinado, mas sem data: fica a receber e fora das previsões */
 const semPrazo=p=>lanc().some(x=>x.quem===p)&&!mem.prazos?.[p]&&!cobs().some(c=>c.p===p);
 const antes=d=>{let n=nD(d); while(util(sD(n))!==sD(n))n--; return sD(n)};
+/* sai direto da conta, sem esperar a fatura do cartão */
+const direta=s=>/boleto|pix|d[eé]bito em conta/i.test(s.onde||'')||/^empr[eé]stimo/i.test(s.nome), pagoSub=(s,d)=>ext().some(m=>Math.abs(m.v+s.valor)<.005&&Math.abs(nD(m.d)-nD(d))<=5);
+/* venceu no fim de semana ou feriado e ainda dá para pagar: a data original já passou, mas o dia útil não */
+const adiada=s=>{const t=sit(s); if(!direta(s)||!s.prox||!(t.k>0))return null; const a=maisMes(s.prox,(t.k-1)*s.per); return util(a)>=sD(hojeN())&&!pagoSub(s,a)?a:null};
 function projeta(P){
   const h=sD(hojeN()), m0=h.slice(0,7), ms=Array.from({length:7},(_,k)=>mesMenos(m0,-k)), fim=ms[6]+'-31', E=[], ev=(d,n,v,k='Caixa')=>{d=util(d<h?h:d); if(d<=fim&&v)E.push({d,n,v:r2(v),k})}, dia4=m=>mesMenos(m,-1)+'-04';
   const ctr=saldoEm(P,CTR), ult=lanc().filter(x=>x.k===CTR&&x.d>=h).map(x=>x.d).sort().at(-1); if(ult&&ctr>0)ev(ult,'Salário já no contracheque',ctr);
@@ -56,7 +60,7 @@ function projeta(P){
   /* fo: fatura aberta. O que já está nela não se estima de novo; das médias entra só o que falta do ciclo */
   const fo=abertos('Visa Caixa').map(x=>x.f).sort().at(-1)||'', resto=fo?Math.min(1,Math.max(0,(nD(mesMenos(fo.slice(0,7),1)+'-21')-hojeN())/30)):0, naAb=s=>/visa/i.test(s.onde||''), noL=(s,d)=>lanc().some(x=>x.quem===s.paga&&x.f?.slice(0,7)===d.slice(0,7)&&Math.abs(x.v-s.valor)<.05);
   const nub=s=>/nubank/i.test((s.onde||'')+s.nome)?'Nubank':'Caixa', mAb=new Set(cobs().filter(c=>!c.hist&&!c.nome).map(c=>c.venc.slice(0,7)));
-  for(const {s,d} of cobrancas(h,fim,()=>true)){ if(s.rec){ev(antes(d),s.nome,s.valor);continue}
+  for(const {s,d} of [...subs().filter(s=>viva(s)&&!s.rec).map(s=>({s,d:adiada(s)})).filter(x=>x.d),...cobrancas(h,fim,()=>true)]){ if(s.rec){ev(antes(d),s.nome,s.valor);continue}
     if(s.paga){if(d>mf&&!(naAb(s)&&d<=fo)||s.nome===EMP||/empr/i.test(s.nome))ev(d,s.nome,-s.valor,nub(s)); if(!mAb.has(util(d).slice(0,7))&&!semPrazo(s.paga)&&!junto(s)&&!noL(s,d))ev(d,`${s.paga} devolve: ${s.nome}`,s.valor);continue}
     if(subFora(s))continue;
     if(/boleto|pix|d[eé]bito em conta/i.test(s.onde||'')){ev(d,s.nome,-s.valor,nub(s));continue} /* sai direto da conta, não espera a fatura */
@@ -154,7 +158,7 @@ function gravaFotos(){ const f=fotos.f, l=fotos.novas.filter(x=>x.on); if(!l.len
 function acaoCon(b){ if(acaoDre(b))return; const d=b.dataset; if('ki' in d)$('#arq-con').click(); else if('kfo' in d)$('#arq-foto').click(); else if('kfc' in d){fotos=null;desenhar()} else if('kfg' in d)gravaFotos(); else if('kn' in d){conForm=true;desenhar();$('[data-l=t]').focus()} else if('kc' in d){conForm=null;desenhar()} else if('kr' in d){refaz(()=>{delete mem.proj[d.kr]});gravarMem()} else if('kx' in d){if(confirm('Excluir este lançamento?')){lanc().splice(+d.kx,1);gravarMem()}}
   else if('kg' in d){ const g=k=>$(`[data-l=${k}]`), v=valorQ(g('v')), t=g('t').value.replace(/[<>]/g,'').trim(), er=m=>{const e=$('#err-con');e.textContent=m;e.hidden=false}; if(!t)return er('Escreva o histórico.'); if(v.e||!(v.v>0))return er('Confira o valor.'); if(!g('d').value)return er('Informe a data.'); if(!g('deb').value||!g('cred').value)return er('Escolha a conta do débito e a do crédito.'); if(g('deb').value===g('cred').value)return er('O débito e o crédito precisam ser contas diferentes.');
     lanc().push({k:'Ajuste',d:g('d').value,t,v:v.v,deb:g('deb').value,cred:g('cred').value}); conForm=null; gravarMem(); avisar('Lançamento gravado.') } }
-function mudaCon(e){ if(mudaOrc(e)||mudaDre(e))return; const d=e.target.dataset||{}, v=e.target.value; if('kfv' in d){fotos.f=v;return} if('kfi' in d){fotos.novas[+d.kfi].on=e.target.checked; $('#fo-tot').textContent=brl(soma(fotos.novas.filter(x=>x.on),x=>x.v)); return} if('km' in d){conMes=v;desenhar()} else if('ka' in d||'kp' in d){const o=mem['ka' in d?'apel':'prazos']??={},p=d.ka??d.kp,x=v.replace(/[<>]/g,'').trim(); if(x)o[p]=x;else delete o[p]; gravarMem()}
+function mudaCon(e){ if(aba==='avi')return mudaAvi(e); if(mudaOrc(e)||mudaDre(e))return; const d=e.target.dataset||{}, v=e.target.value; if('kfv' in d){fotos.f=v;return} if('kfi' in d){fotos.novas[+d.kfi].on=e.target.checked; $('#fo-tot').textContent=brl(soma(fotos.novas.filter(x=>x.on),x=>x.v)); return} if('km' in d){conMes=v;desenhar()} else if('ka' in d||'kp' in d){const o=mem['ka' in d?'apel':'prazos']??={},p=d.ka??d.kp,x=v.replace(/[<>]/g,'').trim(); if(x)o[p]=x;else delete o[p]; gravarMem()}
   else if('ku' in d){refaz(()=>{const u=mem.unicos??={}; if(e.target.checked)u[d.ku]=true;else delete u[d.ku]}); gravarMem()}
   else if('kv' in d||'ks' in d){const q=valorQ(e.target); if(q.e)return avisar('Confira o valor.'); if('kv' in d){if(q.v<0)return avisar('Confira o valor.'); refaz(()=>{mem.proj??={}; if(q.v==null)delete mem.proj[d.kv];else mem.proj[d.kv]=q.v})}else{mem.ini??={}; if(q.v==null)delete mem.ini[d.ks];else mem.ini[d.ks]=q.v} gravarMem()} }
 /* junta do backup: o que já foi digitado neste aparelho fica */
