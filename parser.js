@@ -207,6 +207,23 @@ function ler(its,W){
   if(!c.ref&&c.venc){c.ref=c.venc.slice(0,7);r.av.push('Referência não encontrada; usei o mês do vencimento.')}
   if(c.tipo==='condominio')for(const k of ['taxa','agua','fundo'])if(c[k]==null)r.av.push(`Não consegui ler: ${{taxa:'taxa',agua:'água quente',fundo:'fundo de reserva'}[k]}.`);
   return {conta:c,avisos:r.av,prova:!!r.prova,texto:txt} }
-return {ler,csv,num,r2,codigo}
+/* fotos da tela do cartão da Caixa. Fatura aberta: data e valor numa linha, nome embaixo. Compras aprovadas: nome e valor, depois data e hora.
+   ws = palavras do OCR {s,x0,x1,y,azul}; H = altura da imagem; hoje = aaaa-mm-dd */
+function fotoCartao(ws,H,hoje){
+  const L=[]; [...ws].sort((a,b)=>a.y-b.y).forEach(w=>{const l=L.at(-1); if(l&&Math.abs(l.y-w.y)<H*.006)l.w.push(w); else L.push({y:w.y,w:[w]})});
+  L.forEach(l=>{l.w.sort((a,b)=>a.x0-b.x0); l.t=l.w.map(w=>w.s).join(' ').replace(/\s+/g,' ').trim()});
+  const o=[], V=/(\d{1,3}(?:\.\d{3})*,\d{2})\D{0,2}$/, nome=s=>s.replace(/[<>|]/g,'').replace(/^[^A-Za-zÀ-ú0-9]+|[^A-Za-zÀ-ú0-9*]+$/g,'').trim(); let falhas=0;
+  L.forEach((l,i)=>{ const v=l.t.match(V);
+    const a=l.t.match(/^\D{0,2}(\d\d)\/(\d\d)(?!\/)\b/); if(a&&+a[1]>0&&+a[1]<32&&+a[2]>0&&+a[2]<13){
+      if(!v||v.index<4){if(l.y<H*.88)falhas++;return}
+      let y=+hoje.slice(0,4), d=iso(a[1],a[2],String(y)); if(d>hoje)d=iso(a[1],a[2],String(y-1));
+      const n=L[i+1], ok=n&&n.y-l.y<H*.045&&!/^\D{0,2}\d\d\/\d\d\b/.test(n.t); let t=ok?nome(n.t):''; if(!t&&l.y<H*.88)falhas++;
+      /* a tela tira a pontuação que a fatura traz */ t=t.replace(/^APPLE COM BILL$/i,'APPLE.COM/BILL').replace(/^PAYPAL (?=\w)/i,'PAYPAL *');
+      const p=t.match(/^(.*\S) (\d\d) ?(\d\d)$/); if(p&&+p[2]>0&&+p[2]<=+p[3]&&+p[3]>1)t=`${p[1]} ${p[2]} DE ${p[3]}`;
+      o.push({d,t:t||'Compra no cartão',v:(l.w.filter(w=>/\d,\d/.test(w.s)).at(-1)?.azul?-1:1)*num(v[1])}); return }
+    const b=l.t.match(/^(\d\d)-(\d\d)-(20\d\d)\b/); if(b){ const c=L.slice(Math.max(0,i-3),i).reverse().find(x=>/R\S{0,2} ?\d/.test(x.t)&&V.test(x.t)&&l.y-x.y<H*.09); const ap=L.slice(Math.max(0,i-2),i).find(x=>/Aprovad|Negad|Cancelad|Estornad|Recusad/i.test(x.t)); if(ap&&!/Aprovad/i.test(ap.t))return; if(!c){if(l.y>H*.2)falhas++;return}
+      o.push({d:iso(b[1],b[2],b[3]),t:nome(c.t.replace(/\s*R\S{0,2} ?\d[\d.,]*\D*$/,''))||'Compra no cartão',v:num(c.t.match(V)[1]),pd:true}) } });
+  return {rows:o.filter(x=>x.v),falhas} }
+return {ler,csv,num,r2,codigo,fotoCartao}
 })();
 if(typeof module!=='undefined')module.exports=Leitor;
