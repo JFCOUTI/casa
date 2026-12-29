@@ -11,6 +11,8 @@ Aplicativo para acompanhar condomínio, luz, gás e água mês a mês. Lê os PD
 4. Aba **Por dia**: consumo rateado pelos dias entre as leituras. Sem data de leitura, vale o mês de exercício; a data pode ser digitada em "Ver conta a conta".
 5. Aba **Remédios**: lista, estoque, compras, preços por farmácia e orçamento pela dose diária. Aceita uma lista colada do aplicativo de notas.
 6. Aba **Assinaturas**: mensais, anuais e parcelas, com o custo por mês, as próximas cobranças e a previsão de 12 meses.
+   - Gráficos: linha da média, acumulado dos últimos 12 meses e balão com os valores ao tocar. Todos os blocos abrem e fecham pela seta.
+   - Pessoas por habitação: nas abas **Casa** e **Pais**, para ver custo e consumo por pessoa.
    - Aba **Receitas**: receitas previstas, próximos recebimentos e o que entrou em cada mês, tirado dos extratos ou lançado à mão.
    - Aba **Conciliação**: lê extratos da Caixa (PDF, com OCR quando é imagem) e do Nubank (PDF ou CSV), confere os saldos e cruza cada movimento com as contas, as cobranças e as transferências entre contas próprias.
    - Aba **A cobrar**: lê a fatura do Nubank em PDF, separa as compras do cartão adicional, registra os pagamentos e mostra as parcelas que ainda vêm.
