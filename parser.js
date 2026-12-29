@@ -130,8 +130,48 @@ function fatura(txt){
     let x=t.match(reI); if(x&&MES[x[2]]){ if(!cur)continue; const a=+m[3]-(MES[x[2]]>MES[m[2]]?1:0); cur.itens.push({d:iso(x[1],MES[x[2]],a),t:x[4].trim(),v:val(x[5],x[6]),...(x[3]?{c:x[3]}:{})}); continue }
     x=t.match(reT); if(x&&g.at(-1)?.nome===x[1].trim())continue; /* o título se repete quando o bloco troca de página */ if(x)g.push(cur={nome:x[1].trim(),impresso:val(x[2],x[3]),itens:[]}) }
   return {venc,ref:venc.slice(0,7),grupos:g.filter(x=>/^Compras de /.test(x.nome)).map(x=>({p:x.nome.replace(/^Compras de /,''),impresso:x.impresso,soma:r2(x.itens.reduce((s,i)=>s+i.v,0)),itens:x.itens}))} }
+/* extratos de conta: Caixa (PDF com texto, ou imagem lida por OCR) e Nubank (PDF e CSV) */
+const VAL='(\\d{1,3}(?:\\.\\d{3})*,\\d{2})';
+function extCaixa(L,txt){
+  if(!/Extrato por per.odo/i.test(txt)||!/Saldo/i.test(txt))return null;
+  const o=[], tit=txt.match(/Cliente:?\s+([A-ZÀ-Ú][A-ZÀ-Ú ]{6,})/), M=new RegExp('^[^\\d]?'+VAL+'([CD])?$'), novo=/Favorecido/i.test(txt); let falhas=0;
+  const cab=L.find(l=>/Hist.rico/i.test(l.t)&&/Favorecido/i.test(l.t)), favX=cab?.its.find(i=>/Favorecido/i.test(i.s))?.x0??null;
+  const re=new RegExp('^(\\d\\d)\\/(\\d\\d)\\/(20\\d\\d)\\s+(\\d{6})\\s+(.+?)\\s+'+VAL+'\\s*([CD])\\s+'+VAL+'\\s*([CD])$');
+  for(const l of L){ const sa=novo&&l.t.match(new RegExp('SALDO ANTERIOR.*?'+VAL+'\\s*([CD])')); if(sa){o.ini=(sa[2]==='D'?-1:1)*num(sa[1]);continue}
+    const c=l.t.match(/^(\d\d)\/(\d\d)\/(20\d\d)/); if(!c)continue;
+    if(!novo){ const m=l.t.match(re); if(!m){if(!/SALDO/i.test(l.t)&&/\d,\d\d/.test(l.t)&&!/at[ée]/i.test(l.t))falhas++;continue} if(/SALDO DIA/i.test(m[5]))continue;
+      /* a data é a do lançamento; o documento traz dia, hora e minuto do movimento */
+      let d=iso(m[1],m[2],m[3]),h=null; const [,D,H,N]=m[4].match(/(\d\d)(\d\d)(\d\d)/); if(+D>=1&&+D<=31&&+H<24&&+N<60&&m[4]!=='000000'){ const b=Date.parse(d+'T00:00:00Z'); for(let k=0;k<7;k++){const x=new Date(b-k*864e5).toISOString().slice(0,10); if(x.slice(8)===D){d=x;h=H+':'+N;break}} }
+      o.push({k:'Caixa',d,...(h?{h}:{}),t:m[5],v:(m[7]==='D'?-1:1)*num(m[6]),s:(m[9]==='D'?-1:1)*num(m[8])}); continue }
+    /* formato novo, quase sempre em imagem: separa as palavras pela posição das colunas */
+    const ws=l.its.flatMap(i=>{const a=i.s.trim().split(/\s+/);return a.map((s,k)=>({s,x:i.x0+(i.x1-i.x0)*k/a.length,f:i.x0+(i.x1-i.x0)*(k+1)/a.length}))}), hr=l.t.match(/(\d\d):(\d\d):(\d\d)/), n=ws.findIndex(w=>/^[\dOo]{6}$/.test(w.s)); if(!hr||n<0){if(/\d,\d\d/.test(l.t))falhas++;continue}
+    const din=[]; ws.forEach((w,k)=>{const m=w.s.replace(/[.,]{2}/g,'.').match(M); if(m&&k>n){const cd=m[2]||(/^[CD]$/.test(ws[k+1]?.s||'')?ws[k+1].s:null); din.push({k,x:w.x,cd,v:num(m[1])})}});
+    const z=ws.slice(n+1,din.length?din[0].k:ws.length), dia=/SALDO D/i.test(l.t), t=z.filter(w=>favX==null||w.x<favX-6).map(w=>w.s.replace(/^[^A-Za-zÀ-ú]+/,'')).filter(s=>/[A-Za-z]/.test(s)).join(' ')||'Movimento', q=favX==null?'':z.filter(w=>w.x>=favX-6&&/^[A-Za-zÀ-ú]/.test(w.s)&&!/\d{3}|^[CD]$/.test(w.s)).map(w=>w.s.replace(/[!|]+$/,'')).join(' ');
+    o.push({k:'Caixa',d:iso(c[1],c[2],c[3]),...(hr[0]!=='00:00:00'?{h:hr[1]+':'+hr[2]}:{}),t,...(q&&!dia?{q}:{}),din,dia}) }
+  let a=o;
+  if(novo){ const dois=o.filter(x=>x.din.length===2).map(x=>x.din[1].x).sort((x,y)=>x-y), col=dois[dois.length>>1], sg=y=>y&&y.cd?(y.cd==='D'?-1:1)*y.v:null;
+    for(const x of o){ const [u,w]=x.din; x.v=x.s=null; if(w){x.v=sg(u);x.s=sg(w)} else if(u&&col!=null){if(Math.abs(u.x-col)<35)x.s=sg(u);else x.v=sg(u)} if(x.dia)x.v=0; if(x.v!=null&&/^(PIX ENV|PAGAMENTO|PAG )/i.test(x.t))x.v=-Math.abs(x.v); if(x.v!=null&&/^PIX RECEB/i.test(x.t))x.v=Math.abs(x.v) }
+    a=[...o].reverse(); if(o.ini!=null)a.unshift({v:0,s:o.ini,dia:true,d:a[0]?.d});
+    /* o saldo corrente repõe o que o OCR não enxergou */
+    for(let volta=0;volta<a.length;volta++){ let mudou=false; for(let i=0;i<a.length;i++){ const x=a[i],b=a[i-1],y=a[i+1]; if(x.s==null&&x.v!=null&&b&&b.s!=null){x.s=r2(b.s+x.v);mudou=true} else if(x.s==null&&y&&y.s!=null&&y.v!=null){x.s=r2(y.s-y.v);mudou=true} else if(x.v==null&&x.s!=null&&b&&b.s!=null){x.v=r2(x.s-b.s);mudou=true} else if(x.s==null&&i===0&&y&&y.s!=null&&y.v!=null){x.s=r2(y.s-y.v);mudou=true} } if(!mudou)break } }
+  /* e confere a leitura: cada linha tem de levar ao saldo seguinte */
+  const ruim=i=>i>0&&i<a.length&&(a[i].v==null||a[i].s==null||Math.abs(a[i-1].s+a[i].v-a[i].s)>.009), dig=x=>Math.abs(x).toFixed(2), perto=(x,y)=>{x=dig(x);y=dig(y); return x.length===y.length&&[...x].filter((c,i)=>c!==y[i]).length<=2};
+  for(let i=1;i<a.length;i++){ if(!ruim(i))continue; if(a[i].v==null||a[i-1].s==null){falhas++;continue} const n=r2(a[i-1].s+a[i].v), v=r2(a[i].s-a[i-1].s), y=a[i+1]; if(y&&y.v!=null&&y.s!=null&&Math.abs(n+y.v-y.s)<.009){a[i].s=n;continue} if(!a[i].dia&&(perto(v,a[i].v)||v===-a[i].v)){a[i].v=v;continue} falhas++; if(a[i].dia)a[i].s=a[i].s??n }
+  return {k:'Caixa',titular:tit?tit[1].trim():null,falhas,saldo:true,rows:a.filter(x=>x.v&&!x.dia).map(({s,din,dia,...x})=>x)} }
+const quemPix=s=>{const m=s.match(/pelo Pix\s*-?\s*(.+?)\s*-\s*(?:•|\d|-|$)/)||s.match(/pelo Pix\s*-?\s*([^•-]+)/); return m?m[1].trim():null}, histPix=s=>/pelo Pix/.test(s)?s.match(/^.*?pelo Pix/)[0]:s.replace(/\s+-\s+.*$/,'').trim();
+function extNu(L,txt){
+  if(!/Movimenta..es/i.test(txt)||!/Total de entradas/i.test(txt))return null; const o=[]; let on=false,d=null,sg=0,cur=null,tot={},pula=false; const tit=L.find(l=>/^[A-ZÀ-Ú][\wÀ-ú]+( [\wÀ-ú]+){1,8}$/.test(l.t)&&!/Total|Saldo|Extrato/i.test(l.t));
+  for(const l of L){ const t=l.t; if(/^Tem alguma d.vida|^O saldo l.quido|^Nu Financeira/.test(t)){pula=true;continue} if(/VALORES EM R\$/.test(t)){pula=false;continue} if(/^Movimenta/.test(t)){on=true;continue} if(!on||pula)continue;
+    const m=t.match(/^(\d\d) ([A-Z]{3}) (20\d\d)\b\s*(.*)$/); let r=t; if(m&&MES[m[2]]){d=iso(m[1],MES[m[2]],m[3]);r=m[4];cur=null}
+    const x=r.match(new RegExp('^Total de (entradas|sa.das)\\s*([+−–-])?\\s*'+VAL+'$')); if(x){sg=x[1]==='entradas'?1:-1;cur=null;(tot[d]??={})[sg]=num(x[3]);continue} if(!r||!d||!sg)continue;
+    const y=r.match(new RegExp('^(.+?)\\s+'+VAL+'$')); if(y)o.push(cur={k:'Nubank',d,v:sg*num(y[2]),raw:y[1]}); else if(cur)cur.raw+=' '+r }
+  let falhas=0; for(const dd in tot)for(const s in tot[dd])if(Math.abs(o.filter(x=>x.d===dd&&Math.sign(x.v)===+s).reduce((a,x)=>a+x.v,0)-s*tot[dd][s])>.009)falhas++;
+  return {k:'Nubank',titular:tit?tit.t:null,falhas,saldo:true,rows:o.map(({raw,...x})=>({...x,t:histPix(raw),...(quemPix(raw)?{q:quemPix(raw)}:{})}))} }
+function csv(s){ const l=s.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean); if(!/^Data,Valor,Identificador,Descri/i.test(l[0]||''))return null; let falhas=0; const rows=[];
+  for(const x of l.slice(1)){ const m=x.match(/^(\d\d)\/(\d\d)\/(20\d\d),(-?\d+(?:\.\d+)?),[^,]*,"?(.*?)"?$/); if(!m){falhas++;continue} const q=quemPix(m[5]); if(+m[4])rows.push({k:'Nubank',d:iso(m[1],m[2],m[3]),v:r2(+m[4]),t:histPix(m[5]),...(q?{q}:{})}) } return {k:'Nubank',titular:null,falhas,rows} }
 function ler(its,W){
   const L=linhas(its),txt=L.map(l=>l.t).join('\n'), fa=fatura(txt); if(fa)return {conta:{tipo:'outra',nome:'',ref:fa.ref,venc:fa.venc},avisos:[],prova:false,texto:txt,fatura:fa};
+  const ex=extCaixa(L,txt)||extNu(L,txt); if(ex)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,extrato:ex};
   const r=/PREVIS.O DE OR.AMENTO|COMPOSI..O DA ARRECADA/i.test(txt)?condominio(its,W,txt,L):/SANEPAR/i.test(txt)&&/FAIXAS DE CONSUMO|ESGOTO/i.test(txt)?agua(txt):/ULTRAGAZ|GLP GRANEL|Consumo de G.s/i.test(txt)?gas(txt):/kWh/i.test(txt)?energia(txt,L):outra(txt);
   const k=codigo(txt),c=r.c;
   if(k&&k.ok){ if(k.venc){ if(c.venc&&c.venc!==k.venc)r.av.push(`Vencimento lido (${c.venc}) difere do código do boleto (${k.venc}).`); c.venc=c.venc||k.venc }
@@ -140,6 +180,6 @@ function ler(its,W){
   if(!c.ref&&c.venc){c.ref=c.venc.slice(0,7);r.av.push('Referência não encontrada; usei o mês do vencimento.')}
   if(c.tipo==='condominio')for(const k of ['taxa','agua','fundo'])if(c[k]==null)r.av.push(`Não consegui ler: ${{taxa:'taxa',agua:'água quente',fundo:'fundo de reserva'}[k]}.`);
   return {conta:c,avisos:r.av,prova:!!r.prova,texto:txt} }
-return {ler,num,r2,codigo}
+return {ler,csv,num,r2,codigo}
 })();
 if(typeof module!=='undefined')module.exports=Leitor;

@@ -88,6 +88,7 @@ tr.cat button{border:0;background:none;padding:0;min-height:24px;font-weight:600
 .okl{color:var(--ok);font-size:13.5px}
 pre{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;background:var(--bg);padding:10px;border-radius:8px}
 .toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);pointer-events:none;box-shadow:0 4px 18px #0005;width:max-content;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:9;max-width:92vw}
+#main [data-bc]{width:100%;min-height:44px;font-size:16px;padding:8px 10px;border:1px solid var(--axis);border-radius:8px;background:var(--bg,transparent);color:inherit}
 .pend{background:var(--soft);border-radius:10px;padding:10px 14px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 .so{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:600px){header .acts{display:grid;grid-template-columns:repeat(3,1fr);width:100%}header .acts button{padding:8px 4px;font-size:14px}#b-imp{display:none}
@@ -139,6 +140,7 @@ pre{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;backgroun
   <div class="acts" id="todas" hidden style="margin-bottom:12px"><button class="pri" id="b-todas">Gravar todas sem aviso</button></div>
   <div class="grid" id="revs" style="grid-template-columns:minmax(0,1fr)"></div>
 </section>
+<input type="file" id="arq-ext" accept="application/pdf,.pdf,text/csv,.csv" multiple hidden>
 <main id="main"></main>
 </div>
 <div id="calc" role="group" aria-label="Contas no campo" hidden><p id="calc-r" aria-live="polite"></p><div><button tabindex="-1" data-op="+" aria-label="mais">+</button><button tabindex="-1" data-op="−" aria-label="menos">−</button><button tabindex="-1" data-op="×" aria-label="vezes">×</button><button tabindex="-1" data-op="÷" aria-label="dividido por">÷</button><button tabindex="-1" data-op="(" aria-label="abre parêntese">(</button><button tabindex="-1" data-op=")" aria-label="fecha parêntese">)</button><button tabindex="-1" class="pri" data-op="=" aria-label="igual">=</button></div></div>
