@@ -15,6 +15,13 @@ const valSubs=()=>{ const l=subs().filter(s=>!s.rec), M=new Map(l.map(s=>[s.valo
 /* realizado: {mês:{linha:valor}} e as partidas de cada linha */
 function realiza(P){ const as=valSubs(), M={}, I=[]; for(const p of P){ const r=linhaD(p,as); if(!r)continue; const m=p.m||p.d.slice(0,7); (M[m]??={})[r[0]]=r2((M[m][r[0]]||0)+r[1]); I.push({k:r[0],v:r[1],m,p}) } return {M,I} }
 const mesesD=a=>Array.from({length:12},(_,i)=>a+'-'+String(i+1).padStart(2,'0'));
+/* FGTS: cai no terceiro dia útil. O valor previsto é o do mesmo mês do último ano com extrato, sem os saques avulsos, que caem no meio do mês */
+const util3=m=>{let d=util(m+'-01'); for(let i=0;i<2;i++)d=util(sD(nD(d)+1)); return d};
+function fgtsMes(P,mm,avulso){ const l=P.filter(p=>p.cred==='Receita: FGTS'), y=l.filter(p=>p.d.slice(5,7)===mm).at(-1)?.d.slice(0,4); return soma(l.filter(p=>p.d.slice(0,7)===y+'-'+mm&&(avulso||+p.d.slice(8)<=10)),p=>p.v) }
+/* só quando está marcado para contar: datas e valores entre dois dias, sem o que já caiu no mês */
+function fgtsProx(de,ate,P=partidas()){ if(!optD('fgts'))return []; const o=[]; for(let m=de.slice(0,7);m<=ate.slice(0,7);m=mesMenos(m,-1)){const d=util3(m), v=mem.orc?.[m]?.fgts??fgtsMes(P,m.slice(5)); if(d>=de&&d<=ate&&v&&!P.some(p=>p.cred==='Receita: FGTS'&&p.d.slice(0,7)===m))o.push([d,v])} return o }
+/* previsto fixado antes de separar os saques avulsos */
+function acertaFgts(){ if(!mem.orc||!ext().length)return; const P=partidas(); for(const m in mem.orc){const t=fgtsMes(P,m.slice(5),true), v=fgtsMes(P,m.slice(5)); if(m>=hojeMes()&&t!==v&&mem.orc[m].fgts===t)mem.orc[m].fgts=v} }
 /* previsto de um ano: folha pelo contracheque mais recente, assinaturas e parcelas pela data, o resto pela média de 12 meses */
 function preve(a,P){
   const F=lanc().filter(x=>x.k===CTR), fm=[...new Set(F.map(x=>x.d.slice(0,7)))].sort(), as=valSubs(), T=new Map(), lin=x=>T.get(x.t+x.v)??(T.set(x.t+x.v,linhaD({t:x.t,v:Math.abs(x.v),deb:x.v>0?CTR:(catL(x)==='salario'?'Receita: ':'Despesa: ')+CAT[catL(x)][0],cred:x.v>0?'Receita: Salário':CTR},as)),T.get(x.t+x.v));
@@ -25,7 +32,7 @@ function preve(a,P){
     if(ult){ const ins=sIns?cm.some(c=>c.s===sIns):tI(ult), R=ref(ins); põe('sal',som(R,'sal')); if(ins)põe('insal',som(R,'insal')); for(const k of ['ir','previd','empr'])põe(k,som(R,k)); põe('saudef',sf); põe('farm',fa); põe('outf',of);
       const s3=cm.filter(c=>c.s.rec&&/\b13/.test(c.s.nome)), t3=subs().some(s=>s.rec&&/\b13/.test(s.nome)), liq=soma(s3,c=>c.s.valor), dd=k=>y&&(!t3||liq)?som(y,k,'13'):0; if(liq||!t3){ let d=0; for(const k of ['ir','previd','empr']){const v=dd(k);põe(k,v);d+=v} põe('s13',t3?liq+d:y?som(y,'s13','13'):0) }
       if(y){ põe('plr@plr',som(y,'plr','plr')); for(const k of ['ir','empr'])põe(k+'@plr',som(y,k,'plr')); const f=soma(F.filter(x=>x.d.slice(0,7)===y&&lin(x)?.[0]==='ferias'),x=>x.v); põe('ferias@ferias',f); põe('ir@ferias',f*.275) } }
-    põe('fgts',soma(P.filter(p=>p.cred==='Receita: FGTS'&&p.d.slice(5,7)===mm&&p.d.slice(0,4)===(P.filter(q=>q.cred==='Receita: FGTS').at(-1)?.d.slice(0,4))),p=>p.v));
+    põe('fgts',fgtsMes(P,mm));
     cm.filter(c=>c.s.rec&&!(ult&&/salario|insalub|\b13/.test(semA(c.s.nome)))).forEach(c=>põe('outr',c.s.valor));
     cm.filter(c=>!c.s.rec&&!c.s.paga&&!c.s.parc).forEach(c=>põe('assin',c.s.valor));
     /* parcela no cartão: a fatura vence no mês seguinte ao da parcela */
