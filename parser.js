@@ -136,7 +136,10 @@ function fatura(txt){
 /* extratos de conta: Caixa (PDF com texto, ou imagem lida por OCR) e Nubank (PDF e CSV) */
 const VAL='(\\d{1,3}(?:\\.\\d{3})*,\\d{2})';
 function extCaixa(L,txt){
-  if(!/Extrato por per.odo/i.test(txt)||!/Saldo/i.test(txt))return null;
+  /* o título muda conforme o caminho no aplicativo do banco: "Extrato por período" ou "Extrato da conta" */
+  if(!/Extrato por per.odo/i.test(txt)&&!(/Extrato da conta/i.test(txt)&&/Hist.rico/i.test(txt)&&/Favorecido/i.test(txt))||!/Saldo/i.test(txt))return null;
+  /* conta poupança (operação 013 ou 1288) não é a conta corrente */
+  if(/Conta:?\s+\d{4}\s*\/\s*(013|1288)\b/i.test(txt))return null;
   const o=[], tit=txt.match(/Cliente:?\s+([A-ZÀ-Ú][A-ZÀ-Ú ]{6,})/), M=new RegExp('^[^\\d]?'+VAL+'([CD])?$'), novo=/Favorecido/i.test(txt); let falhas=0;
   const cab=L.find(l=>/Hist.rico/i.test(l.t)&&/Favorecido/i.test(l.t)), favX=cab?.its.find(i=>/Favorecido/i.test(i.s))?.x0??null;
   const re=new RegExp('^(\\d\\d)\\/(\\d\\d)\\/(20\\d\\d)\\s+(\\d{6})\\s+(.+?)\\s+'+VAL+'\\s*([CD])\\s+'+VAL+'\\s*([CD])$');
