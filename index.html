@@ -109,6 +109,7 @@ pre{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;backgroun
 .fmes{border-top:1px solid var(--line)}.fmes summary{display:flex;justify-content:space-between;gap:12px;padding:12px 0;cursor:pointer}.fmes table{margin:0 0 10px}
 .ck{width:22px;height:22px;accent-color:var(--ok)}details[data-cv]>summary{padding:8px 0;cursor:pointer}
 .flag.zer{background:var(--bad);color:var(--card);font-weight:600}
+.cmp{font-size:12px}.cmp th,.cmp td{padding-left:3px;padding-right:3px}.cmp td:last-child,.cmp th:last-child{padding-right:0}.cmp td:first-child{padding-left:0}.cmp thead th{white-space:normal;vertical-align:bottom}.min{font-size:11px}.min th,.min td{padding-left:2px;padding-right:2px}@media(max-width:380px){.cmp{font-size:11.5px}.cmp th,.cmp td{padding-left:2px;padding-right:2px}}
 </style>
 </head>
 <body>
@@ -141,11 +142,13 @@ pre{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;backgroun
   <div class="acts" id="todas" hidden style="margin-bottom:12px"><button class="pri" id="b-todas">Gravar todas sem aviso</button></div>
   <div class="grid" id="revs" style="grid-template-columns:minmax(0,1fr)"></div>
 </section>
+<input type="file" id="arq-con" accept="application/pdf,.pdf" multiple hidden>
 <input type="file" id="arq-ext" accept="application/pdf,.pdf,text/csv,.csv" multiple hidden>
 <main id="main"></main>
 </div>
 <div id="calc" role="group" aria-label="Contas no campo" hidden><p id="calc-r" aria-live="polite"></p><div><button tabindex="-1" data-op="+" aria-label="mais">+</button><button tabindex="-1" data-op="−" aria-label="menos">−</button><button tabindex="-1" data-op="×" aria-label="vezes">×</button><button tabindex="-1" data-op="÷" aria-label="dividido por">÷</button><button tabindex="-1" data-op="(" aria-label="abre parêntese">(</button><button tabindex="-1" data-op=")" aria-label="fecha parêntese">)</button><button tabindex="-1" class="pri" data-op="=" aria-label="igual">=</button></div></div>
 <script src="parser.js"></script>
+<script src="contabil.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

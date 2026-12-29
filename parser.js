@@ -129,7 +129,10 @@ function fatura(txt){
   for(const t of txt.split('\n')){ if(/TRANSA..ES\s+DE \d\d/.test(t)){dentro=true;continue} if(!dentro)continue;
     let x=t.match(reI); if(x&&MES[x[2]]){ if(!cur)continue; const a=+m[3]-(MES[x[2]]>MES[m[2]]?1:0); cur.itens.push({d:iso(x[1],MES[x[2]],a),t:x[4].trim(),v:val(x[5],x[6]),...(x[3]?{c:x[3]}:{})}); continue }
     x=t.match(reT); if(x&&g.at(-1)?.nome===x[1].trim())continue; /* o título se repete quando o bloco troca de página */ if(x)g.push(cur={nome:x[1].trim(),impresso:val(x[2],x[3]),itens:[]}) }
-  return {venc,ref:venc.slice(0,7),grupos:g.filter(x=>/^Compras de /.test(x.nome)).map(x=>({p:x.nome.replace(/^Compras de /,''),impresso:x.impresso,soma:r2(x.itens.reduce((s,i)=>s+i.v,0)),itens:x.itens}))} }
+  /* todas as linhas da fatura, menos os pagamentos, para o módulo Contábil */
+  const lanc=g.flatMap(x=>x.itens.filter(i=>!/^Pagamento em /.test(i.t)).map(i=>({k:'Cartão Nubank',d:i.d,t:i.t,v:i.v,f:venc,...(/^Compras de /.test(x.nome)?{quem:x.nome.replace(/^Compras de /,'')}:{})})));
+  const V1=n=>{const y=txt.match(new RegExp(n+'\\s+([−–-]?)R\\$\\s?(\\d[\\d.]*,\\d{2})'));return y?val(y[1],y[2]):null}, ant=V1('Fatura anterior'), pg=V1('Pagamento recebido'), tt=txt.match(/no valor de\s+R\$\s?(\d[\d.]*,\d{2})/), bate=ant!=null&&pg!=null&&tt?Math.abs(ant+pg+lanc.reduce((a,i)=>a+i.v,0)-num(tt[1]))<.006:null;
+  return {venc,ref:venc.slice(0,7),lanc:{k:'Cartão Nubank',f:venc,rows:lanc,bate},grupos:g.filter(x=>/^Compras de /.test(x.nome)).map(x=>({p:x.nome.replace(/^Compras de /,''),impresso:x.impresso,soma:r2(x.itens.reduce((s,i)=>s+i.v,0)),itens:x.itens}))} }
 /* extratos de conta: Caixa (PDF com texto, ou imagem lida por OCR) e Nubank (PDF e CSV) */
 const VAL='(\\d{1,3}(?:\\.\\d{3})*,\\d{2})';
 function extCaixa(L,txt){
@@ -169,8 +172,29 @@ function extNu(L,txt){
   return {k:'Nubank',titular:tit?tit.t:null,falhas,saldo:true,rows:o.map(({raw,...x})=>({...x,t:histPix(raw),...(quemPix(raw)?{q:quemPix(raw)}:{})}))} }
 function csv(s){ const l=s.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean); if(!/^Data,Valor,Identificador,Descri/i.test(l[0]||''))return null; let falhas=0; const rows=[];
   for(const x of l.slice(1)){ const m=x.match(/^(\d\d)\/(\d\d)\/(20\d\d),(-?\d+(?:\.\d+)?),[^,]*,"?(.*?)"?$/); if(!m){falhas++;continue} const q=quemPix(m[5]); if(+m[4])rows.push({k:'Nubank',d:iso(m[1],m[2],m[3]),v:r2(+m[4]),t:histPix(m[5]),...(q?{q}:{})}) } return {k:'Nubank',titular:null,falhas,rows} }
+/* fatura do cartão da Caixa: cada lançamento termina em D (débito) ou C (crédito) e a soma tem de dar o total impresso */
+function cartaoCaixa(txt){
+  if(!/VALOR TOTAL DESTA FATURA/i.test(txt)||!/cart.es caixa/i.test(txt))return null;
+  const m=txt.match(/VALOR TOTAL DESTA FATURA[\s\S]{0,200}?R\$ ?(\d[\d.]*,\d{2})/i)||txt.match(/total desta fatura R\$ ?(\d[\d.]*,\d{2})/i), vs=txt.match(/VENCIMENTO[\s\S]{0,160}?(\d\d)\/(\d\d)\/(20\d\d)/i); if(!m||!vs)return null;
+  const f=iso(vs[1],vs[2],vs[3]), rows=[]; let tot=0;
+  for(const t of txt.split('\n')){ const x=t.match(/(?:^|\s)(\d\d)\/(\d\d) (\S.*?) ?(\d{1,3}(?:\.\d{3})*,\d{2}) ?([DC])$/), y=!x&&t.match(/(ANUIDADE DIFERENCIADA).*? (\d{1,3}(?:\.\d{3})*,\d{2}) ?([DC])$/); if(!x&&!y)continue;
+    const v=(( x?x[5]:y[3])==='C'?-1:1)*num(x?x[4]:y[2]); tot+=v; if(!v||x&&/TOTAL DA FATURA ANTERIOR|OBRIGADO PELO PAGAMENTO/i.test(x[3]))continue;
+    rows.push({k:'Visa Caixa',d:x?iso(x[1],x[2],+vs[3]-(x[2]>vs[2]?1:0)):f,t:(x?x[3].replace(/ \d[\d.]*,\d\d$/,''):y[1]).trim(),v,f}) }
+  return {k:'Visa Caixa',f,rows,bate:Math.abs(tot-num(m[1]))<.006} }
+/* contracheque: uma página por demonstrativo; vencimentos menos descontos tem de dar o líquido impresso */
+function contracheque(L){
+  const tudo=L.map(l=>l.t).join('\n'); if(!/DEMONSTRATIVO/i.test(tudo)||!/VENCIMENTOS/i.test(tudo)||!/SAL.RIO|F.RIAS/i.test(tudo)||!/DESCONTOS/i.test(tudo))return null;
+  const bl=[[]]; for(const l of L){ bl.at(-1).push(l.t); if(/A PARTIR DE \d\d\/\d\d\/20\d\d/i.test(l.t))bl.push([]) }
+  const rows=[]; let bate=true, n=0;
+  for(const b of bl){ const d=b.at(-1)?.match(/A PARTIR DE (\d\d)\/(\d\d)\/(20\d\d)/i); if(!d)continue; n++; let s=0; const r=[];
+    for(const t of b){ const x=t.match(/^(\d{3,4}A?) (.+?) (?:(?:\d{1,3}(?:,\d+)?\s?[DHA]|\d{3}\/\d{3}) )?(\d{1,3}(?:\.\d{3})*,\d{2})$/); if(!x)continue;
+      const c=x[1], neg=!/^1(421|00A|22A)$/.test(c)&&(/^1\d{3}A?$/.test(c)||/^0[789]/.test(c)||/^80\d\d$/.test(c)||/^807A$/.test(c)), v=(neg?-1:1)*num(x[3]); s+=v;
+      if(/ADIANT\.CR.DITO/i.test(x[2]))continue; /* adiantamento que já caiu na conta: é transferência, não desconto */ r.push({k:'Contracheque',d:iso(d[1],d[2],d[3]),t:x[2],v}) }
+    if(!r.length||!b.some(t=>(t.match(/\d[\d.]*,\d{2}/g)||[]).some(y=>Math.abs(num(y)-s)<.006)))bate=false; rows.push(...r) }
+  return n&&rows.length?{k:'Contracheque',rows,bate}:null }
 function ler(its,W){
   const L=linhas(its),txt=L.map(l=>l.t).join('\n'), fa=fatura(txt); if(fa)return {conta:{tipo:'outra',nome:'',ref:fa.ref,venc:fa.venc},avisos:[],prova:false,texto:txt,fatura:fa};
+  const lc=cartaoCaixa(txt)||contracheque(L); if(lc)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,lanc:lc};
   const ex=extCaixa(L,txt)||extNu(L,txt); if(ex)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,extrato:ex};
   const r=/PREVIS.O DE OR.AMENTO|COMPOSI..O DA ARRECADA/i.test(txt)?condominio(its,W,txt,L):/SANEPAR/i.test(txt)&&/FAIXAS DE CONSUMO|ESGOTO/i.test(txt)?agua(txt):/ULTRAGAZ|GLP GRANEL|Consumo de G.s/i.test(txt)?gas(txt):/kWh/i.test(txt)?energia(txt,L):outra(txt);
   const k=codigo(txt),c=r.c;

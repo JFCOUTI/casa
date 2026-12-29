@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), {num,r2}=Leitor;
-const ANO_INICIAL='2026', VERSAO='32', CHAVE='casa-app-dados';
+const ANO_INICIAL='2026', VERSAO='33', CHAVE='casa-app-dados';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
@@ -72,7 +72,7 @@ function passo(m){ const p=10**Math.floor(Math.log10(m)); return [1,2,2.5,5,10].
 function pintar(el,o){ el.toggleAttribute('data-falta',!el.clientWidth); if(o.dias)return pintarDia(el,o);
   const W=Math.max(el.clientWidth,260),H=o.alt||250,n=o.rot.length,mL=o.mL||58,mR=12,mT=o.ac?.u||o.ref?40:22,mB=26;
   const ac=o.ac, ref=ac?.u?.med!=null?{v:ac.u.med,t:`média ${n12(ac.u.n)} ${o.fmt(ac.u.med)}`}:o.ref; const linha=o.modo==='linha',grp=o.modo==='grupo'; const vals=o.series.flatMap(s=>s.d.filter(v=>v!=null));
-  let hi,lo=0; if(linha||grp){hi=Math.max(0,...vals)} else {hi=Math.max(0,...o.rot.map((_,i)=>soma(o.series,s=>Math.max(s.d[i]||0,0)))); lo=Math.min(0,...o.rot.map((_,i)=>soma(o.series,s=>Math.min(s.d[i]||0,0))))}
+  let hi,lo=0; if(linha||grp){hi=Math.max(0,...vals);if(linha)lo=Math.min(0,...vals)} else {hi=Math.max(0,...o.rot.map((_,i)=>soma(o.series,s=>Math.max(s.d[i]||0,0)))); lo=Math.min(0,...o.rot.map((_,i)=>soma(o.series,s=>Math.min(s.d[i]||0,0))))}
   if(ref)hi=Math.max(hi,ref.v); if(!hi)hi=1;
   const st=passo(hi/4),T=Math.ceil(hi/st-1e-9)*st,B=lo<0?-Math.ceil(-lo/st)*st:0;
   const Y=v=>mT+(T-v)/(T-B)*(H-mT-mB),bw=(W-mL-mR)/n,X=i=>mL+bw*(i+.5); let s='';
@@ -409,6 +409,7 @@ function cobrancas(de,ate,q=s=>!s.rec){ const o=[]; subs().forEach((s,i)=>{ if(!
 const quando=d=>(n=>n===0?'hoje':n===1?'amanhã':`em ${n} dias`)(nD(d)-hojeN());
 const entra=s=>s.rec||!!s.paga;
 let subEd=null, subRec=false;
+try{if(!localStorage.getItem('casa-app-rec-con')){['k-caixa','k-nubank','k-contracheque','k-fvisacaixa','k-fcartaonubank','k-bal','k-dia','k-ini'].forEach(k=>fechados.add(k));localStorage.setItem('casa-app-recolhidos',JSON.stringify([...fechados]));localStorage.setItem('casa-app-rec-con','1')}}catch{}
 /* as listas são compridas: na primeira vez começam fechadas, só com o total à vista */
 try{if(!localStorage.getItem('casa-app-rec-subs')){['s-men','s-anu','s-par','s-fut','s-can'].forEach(k=>fechados.add(k));localStorage.setItem('casa-app-recolhidos',JSON.stringify([...fechados]));localStorage.setItem('casa-app-rec-subs','1')}}catch{}
 function formSub(){ const h=sD(hojeN()), e=subEd==null?null:subEd<0?{per:1,rec:subRec}:{...subs()[subEd]}; if(e&&subEd>=0&&e.prox){const t=sit(e);e.prox=t.d;if(t.resta!=null)e.resta=t.resta}
@@ -504,7 +505,7 @@ const limpaCob=c=>{ const D=/^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, N=
 const ext=()=>mem.ext??=[], regras=()=>mem.regras??={}, semA=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const quem=q=>semA(q).replace(/[^a-z0-9 ]/g,'').trim().slice(0,14).trim(), chReg=m=>quem(m.q)+'|'+(m.v<0?'-':'+');
 /* e = entra, s = sai, n = não é receita nem despesa */
-const CAT={salario:['Salário','e'],fgts:['FGTS','e'],reemb:['Reembolso','e'],outr:['Outra receita','e'],devol:['Devolução de despesa','e'],propria:['Entre contas próprias','n'],poup:['Poupança e aplicações','n'],emprec:['Empréstimo: entrada e repasse','n'],pixc:['Pix pago com cartão de crédito','n'],casa:['Contas da casa','s'],pais:['Água dos pais','s'],cartao:['Fatura de cartão','s'],empr:['Parcela de empréstimo','s'],assin:['Assinatura','s'],alim:['Alimentação','s'],saude:['Saúde','s'],pets:['Pets','s'],transp:['Transporte','s'],doacao:['Doações','s'],familia:['Família','s'],imposto:['Impostos e taxas','s'],tarifa:['Tarifas e juros','s'],outd:['Outra despesa','s']};
+const CAT={salario:['Salário','e'],fgts:['FGTS','e'],reemb:['Reembolso','e'],outr:['Outra receita','e'],devol:['Devolução de despesa','e'],propria:['Entre contas próprias','n'],poup:['Poupança e aplicações','n'],emprec:['Empréstimo: entrada e repasse','n'],pixc:['Pix pago com cartão de crédito','n'],casa:['Contas da casa','s'],pais:['Água dos pais','s'],cartao:['Fatura de cartão','s'],empr:['Parcela de empréstimo','s'],assin:['Assinatura','s'],alim:['Alimentação','s'],saude:['Saúde','s'],pets:['Pets','s'],transp:['Transporte','s'],doacao:['Doações','s'],familia:['Família','s'],imposto:['Impostos e taxas','s'],previd:['Previdência privada','s'],tarifa:['Tarifas e juros','s'],outd:['Outra despesa','s']};
 const PADRAO=[[/credito em conta|cartao de credito/,m=>m.v>0?'pixc':null],[/criptomoeda/,()=>'poup'],[/realize (credito|sociedade)/,m=>m.v<0?'cartao':null],[/governo d|prefeitura|detran|conselho reg/,m=>m.v<0?'imposto':null],[/receita f/,m=>m.v<0?'imposto':'reemb'],[/emprestimo/,m=>m.v>0?'emprec':'empr'],[/salario/,m=>m.v>0?'salario':null],[/fgts/,m=>m.v>0?'fgts':null],[/poup|aplicacao|resgate|rendimento/,()=>'poup'],[/pagamento de fatura|cartoes/,m=>m.v<0?'cartao':null],[/cesta|juros|\biof\b|tarifa/,()=>'tarifa'],[/paroquia|igreja|santuario|diocesana?|mosteiro/,m=>m.v<0?'doacao':null],[/\bpet\b|petshop/,m=>m.v<0?'pets':null],[/ifood|restaurante|padaria|mercado\b/,m=>m.v<0?'alim':null],[/farmacia|drogaria/,m=>m.v<0?'saude':null],[/telecom|\bligga\b/,m=>m.v<0?'casa':null],[/posto\b/,m=>m.v<0?'transp':null]];
 /* explica cada movimento: escolha à mão, conta lançada, transferência entre os próprios bancos, cobrança recebida, histórico ou regra */
 function concilia(){
@@ -516,7 +517,7 @@ function concilia(){
   const rs=cobs().flatMap(x=>(x.rec||[]).map(r=>({...r,x}))), ur=new Set();
   E.forEach((m,i)=>{ if(R[i])return; const s=semA(m.t+' '+m.q), eu=tit&&quem(m.q)===tit; if(eu){R[i]={cat:'propria',por:'teu próprio nome'};return}
     if(m.v>0){const j=rs.findIndex((r,j)=>!ur.has(j)&&igual(r.v,m.v)&&Math.abs(nD(r.d)-dia[i])<=3); if(j>=0){ur.add(j);R[i]={cat:'devol',por:rs[j].x.saldo?'pagamento do saldo':`pagamento da fatura de ${mesTxt(rs[j].x.ref)}`};return}}
-    const g=m.q&&regras()[chReg(m)]; if(g){R[i]={cat:g,por:'regra para '+m.q};return}
+    if(m.v>0&&m.q){const p=Object.entries(mem.apel||{}).find(([,a])=>s.includes(semA(a))); if(p){R[i]={cat:'devol',por:p[0]};return}} const g=m.q&&regras()[chReg(m)]; if(g){R[i]={cat:g,por:'regra para '+m.q};return}
     for(const [re,f] of PADRAO)if(re.test(s)){const k=f(m); if(k){R[i]={cat:k,por:'pelo histórico'};return}}
     if(m.v<0){const u=subs().find(x=>!x.rec&&igual(x.valor,-m.v)&&x.prox&&semA(x.nome+' '+(x.onde||'')).split(/[^a-z0-9]+/).some(w=>w.length>4&&s.includes(w))); if(u)R[i]={cat:u.parc?'empr':'assin',por:u.nome}} });
   return {R,pagas:us,recUsados:new Set([...ur].map(j=>rs[j]))} }
@@ -573,7 +574,7 @@ const util=d=>{let n=nD(d); while([0,6].includes(new Date(n*DIA).getUTCDay())||F
 function vRec(){
   const l=subs().map((s,i)=>[s,i]).filter(([s])=>viva(s)&&entra(s)), pr=l.filter(([s])=>s.rec), dv=l.filter(([s])=>!s.rec), enc=subs().map((s,i)=>[s,i]).filter(([s])=>s.rec&&!viva(s)), pm=x=>r2(x.reduce((t,[s])=>t+porMes(s),0)), h=sD(hojeN());
   const abt=cobs().filter(c=>cobFalta(c)>0), mAb=new Set(cobs().filter(c=>!c.hist).map(c=>c.venc.slice(0,7)));
-  const px=[...cobrancas(h,sD(hojeN()+45),entra).filter(c=>c.s.rec||!mAb.has(c.d.slice(0,7))).map(c=>({d:util(c.d),n:c.s.rec?c.s.nome:`${c.s.paga}: ${c.s.nome}`,v:c.s.valor,o:[c.s.varia?'valor aproximado':'',c.s.rec?'':obsUtil(c.d)].filter(Boolean).join(' · ')})),...abt.map(c=>({d:c.venc,n:`${so1()?'':c.p+', '}${c.saldo?'saldo anterior':'fatura de '+mesTxt(c.ref)}`,v:cobFalta(c),o:'em A cobrar'}))].sort((a,b)=>a.d<b.d?-1:1);
+  const px=[...cobrancas(h,sD(hojeN()+45),entra).filter(c=>c.s.rec||!mAb.has(c.d.slice(0,7))&&!semPrazo(c.s.paga)).map(c=>({d:util(c.d),n:c.s.rec?c.s.nome:`${c.s.paga}: ${c.s.nome}`,v:c.s.valor,o:[c.s.varia?'valor aproximado':'',c.s.rec?'':obsUtil(c.d)].filter(Boolean).join(' · ')})),...abt.map(c=>({d:c.venc,n:`${so1()?'':c.p+', '}${c.saldo?'saldo anterior':'fatura de '+mesTxt(c.ref)}`,v:cobFalta(c),o:'em A cobrar'}))].sort((a,b)=>a.d<b.d?-1:1);
   const {R}=concilia(), E=ext().map((m,i)=>[m,R[i]?.cat,i]).filter(([m,c])=>c&&CAT[c][1]==='e'), anos=[...new Set(E.map(([m])=>m.d.slice(0,4)))].sort().reverse(); if(!anos.includes(recAno))recAno=anos[0]||null;
   const Y=E.filter(([m])=>m.d.slice(0,4)===recAno), cols=['salario','fgts','reemb','outr','devol'].filter(k=>Y.some(x=>x[1]===k)), sm=(x,q)=>soma(x.filter(q),([m])=>m.v), prop=x=>x[1]!=='devol', ms=MES.map((_,i)=>Y.filter(([m])=>+m.d.slice(5,7)===i+1)), n=ms.filter(x=>x.length).length, m0=h.slice(0,7), hm=E.filter(([m])=>m.d.slice(0,7)===m0), pen=ext().filter((m,i)=>m.v>0&&!R[i]);
   const mao=ext().map((m,i)=>[m,i]).filter(([m])=>m.man&&m.v>0).reverse();
@@ -592,15 +593,15 @@ function acaoRec(b){ const d=b.dataset, erro=(t,k)=>{const e=$('#err-rec');e.tex
   else {if('sn' in d)recForm=false; acaoSub(b)} }
 
 /* ---------- navegação ---------- */
-const ABAS={casa:['Casa',vCasa],condominio:['Condomínio',vCond],energia:['Energia',vEner],gas:['Gás',vGas],pais:['Pais',vPais],dia:['Por dia',vDia],subs:['Assinaturas',vSubs],rec:['Receitas',vRec],cob:['A cobrar',vCob],ban:['Conciliação',vBan],meds:['Remédios',vMeds],importar:['Importar',null]};
-const SEM_CONTA=new Set(['meds','subs','cob','rec','ban']);
+const ABAS={casa:['Casa',vCasa],condominio:['Condomínio',vCond],energia:['Energia',vEner],gas:['Gás',vGas],pais:['Pais',vPais],dia:['Por dia',vDia],subs:['Assinaturas',vSubs],rec:['Receitas',vRec],cob:['A cobrar',vCob],ban:['Conciliação',vBan],con:['Contábil',vCon],meds:['Remédios',vMeds],importar:['Importar',null]};
+const SEM_CONTA=new Set(['meds','subs','cob','rec','ban','con']);
 $('nav').innerHTML=Object.entries(ABAS).map(([k,[t]])=>`<button role="tab" data-aba="${k}">${t}</button>`).join('');
 function desenhar(){
   const anos=[...new Set(contas.map(c=>mesDe(c).slice(0,4)))].sort(); if(!anos.includes(ano))ano=[...new Set(contas.map(c=>c.ref.slice(0,4)))].sort().at(-1)||anos.at(-1)||String(new Date().getFullYear()); if(!anos.length)anos.push(ano);
   $('#f-ano').innerHTML=anos.map(a=>`<option ${a===ano?'selected':''}>${a}</option>`).join('');
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.aba===aba));
   const im=aba==='importar',ps=aba==='pais'; $('#imp').hidden=!im; $('#imp-p').hidden=!ps; $('#conf').hidden=!im&&!ps&&aba!=='cob'; if(ps)$('#imp-p').innerHTML=zonaH('agua',ZP.agua); $('#main').hidden=im; $('#filt').hidden=im||SEM_CONTA.has(aba); $('#f-base').parentElement.hidden=aba==='dia';
-  $('#pend').hidden=!(mem.sujo&&(contas.length||mem.meds?.length||mem.subs?.length||mem.cobs?.length||mem.ext?.length));
+  $('#pend').hidden=!(mem.sujo&&(contas.length||mem.meds?.length||mem.subs?.length||mem.cobs?.length||mem.ext?.length||mem.lanc?.length));
   $('#sub').textContent=(n=>`${contas.length-n} contas da casa${n?` e ${n} dos pais`:''} · versão ${VERSAO}`)(contas.filter(c=>c.tipo==='agua').length);
   filaG=[]; if(im)desZonas(); else{ $('#main').innerHTML=!contas.length&&!ps&&!SEM_CONTA.has(aba)?INICIO:ABAS[aba][1](); pintarTudo() } rotTudo(); arruma(); barraQ() }
 const INICIO=`<div class="card"><h2>Nenhuma conta neste aparelho</h2><p class="mut" style="margin:6px 0 14px">Carregue o arquivo com os teus dados ou importe os PDFs. Tudo fica guardado só aqui, neste aparelho.</p><div class="acts"><button class="pri" data-carregar>Carregar meus dados</button><button data-imp>Importar PDF</button></div></div>`;
@@ -609,17 +610,17 @@ addEventListener('popstate',e=>irPara(e.state?.a||'casa',true));
 $('nav').onclick=e=>{const a=e.target.dataset.aba; if(a)irPara(a)};
 $('#b-imp').onclick=()=>irPara('importar');
 $('#f-ano').onchange=e=>{ano=e.target.value;desenhar()}; $('#f-base').onchange=e=>{base=e.target.value;desenhar()};
-$('#main').onclick=e=>{ const b=e.target.closest('button'); if(!b)return; if(aba==='meds')return cliqueMed(b); if(aba==='subs')return acaoSub(b); if(aba==='cob')return acaoCob(b); if(aba==='rec')return acaoRec(b); if(aba==='ban')return acaoBan(b); const d=b.dataset; if('carregar' in d)return $('#b-carregar').click(); if('imp' in d)return irPara('importar');
+$('#main').onclick=e=>{ const b=e.target.closest('button'); if(!b)return; if(aba==='meds')return cliqueMed(b); if(aba==='subs')return acaoSub(b); if(aba==='cob')return acaoCob(b); if(aba==='rec')return acaoRec(b); if(aba==='ban')return acaoBan(b); if(aba==='con')return acaoCon(b); const d=b.dataset; if('carregar' in d)return $('#b-carregar').click(); if('imp' in d)return irPara('importar');
   if(d.cat){abertas.has(d.cat)?abertas.delete(d.cat):abertas.add(d.cat);desenhar();[...document.querySelectorAll('[data-cat]')].find(x=>x.dataset.cat===d.cat)?.focus()}
   if(d.ed){const c=contas.find(c=>id(c)===d.ed);novaRev({conta:structuredClone(c),avisos:[],arq:'Editar conta',antigo:d.ed});irPara(c.tipo==='agua'?'pais':'importar')}
   if(d.pg){const c=structuredClone(contas.find(c=>id(c)===d.pg)); c.pago=!quitada(c); if(!c.pago)delete c.pagoEm; porConta(c); gravarMem(); [...document.querySelectorAll('[data-pg]')].find(x=>x.dataset.pg===d.pg)?.focus()}
   if(d.ex){const c=contas.find(c=>id(c)===d.ex);if(confirm(`Excluir ${TIPOS[c.tipo].toLowerCase()} de ${mesTxt(c.ref)}?`)){delete mem.add[d.ex];mem.rem.push(d.ex);gravarMem()}} };
 
 /* ---------- salvar cópia ---------- */
-$('#b-salvar').onclick=()=>{ if(!contas.length&&!mem.meds?.length&&!mem.subs?.length&&!mem.cobs?.length&&!mem.ext?.length)return avisar('Ainda não há nada para guardar.');
+$('#b-salvar').onclick=()=>{ if(!contas.length&&!mem.meds?.length&&!mem.subs?.length&&!mem.cobs?.length&&!mem.ext?.length&&!mem.lanc?.length)return avisar('Ainda não há nada para guardar.');
   const a=new Date(),p=n=>String(n).padStart(2,'0'); mem.seq=(mem.seq||0)+1;
   const nome=`${p(mem.seq)}_CONTAS_DA_CASA_BACKUP_${p(a.getDate())}${p(a.getMonth()+1)}${a.getFullYear()}_${p(a.getHours())}${p(a.getMinutes())}.json`;
-  const l=document.createElement('a'); l.href=URL.createObjectURL(new Blob([JSON.stringify({app:'contas-da-casa',seq:mem.seq,gerado:a.toISOString(),contas,meds:mem.meds||[],subs:mem.subs||[],cobs:mem.cobs||[],ext:mem.ext||[],regras:mem.regras||{},titular:mem.titular||null,pes:mem.pes||{},hist:mem.hist||{},tarifas:mem.tarifas||null})],{type:'application/json'}));
+  const l=document.createElement('a'); l.href=URL.createObjectURL(new Blob([JSON.stringify({app:'contas-da-casa',seq:mem.seq,gerado:a.toISOString(),contas,meds:mem.meds||[],subs:mem.subs||[],cobs:mem.cobs||[],ext:mem.ext||[],lanc:mem.lanc||[],ini:mem.ini||{},apel:mem.apel||{},prazos:mem.prazos||{},proj:mem.proj||{},regras:mem.regras||{},titular:mem.titular||null,pes:mem.pes||{},hist:mem.hist||{},tarifas:mem.tarifas||null})],{type:'application/json'}));
   l.download=nome; l.click(); setTimeout(()=>URL.revokeObjectURL(l.href),60000); mem.sujo=false; gravarMem(false); avisar('Backup gerado: '+nome) };
 /* aceita o backup .json e também as versões antigas em .html, que trazem os dados dentro */
 async function carregar(f){ try{ let t=await f.text(); if(/^\s*</.test(t))t=new DOMParser().parseFromString(t,'text/html').querySelector('#dados')?.textContent||'';
@@ -630,10 +631,10 @@ async function carregar(f){ try{ let t=await f.text(); if(/^\s*</.test(t))t=new 
     const ss=[...new Map((Array.isArray(d.subs)?d.subs:[]).map(limpaSub).filter(Boolean).map(s=>[chSub(s),s])).values()], repS=ss.filter(s=>subs().some(x=>chSub(x)===chSub(s))).length;
     const cs=[...new Map((Array.isArray(d.cobs)?d.cobs:[]).map(limpaCob).filter(Boolean).map(c=>[chCob(c),c])).values()], repC=cs.filter(c=>cobs().some(x=>chCob(x)===chCob(c))).length;
     const es=(Array.isArray(d.ext)?d.ext:[]).map(limpaExt).filter(Boolean);
-    if(!l.length&&!ms.length&&!ss.length&&!cs.length&&!es.length)throw 0; const rep=l.filter(c=>contas.some(x=>id(x)===id(c))).length;
+    if(!l.length&&!ms.length&&!ss.length&&!cs.length&&!es.length&&!d.lanc?.length)throw 0; const rep=l.filter(c=>contas.some(x=>id(x)===id(c))).length;
     const perg=[rep?`${rep} contas do arquivo já estão no aplicativo e vão ser substituídas.`:'',repM?`${repM} medicamentos já estão no aplicativo e vão ser atualizados. O que o arquivo não traz, como quantidade por dia e estoque, fica como está.`:'',repS?`${qt(repS,'assinatura')} do arquivo já ${repS>1?'estão':'está'} no aplicativo e ${repS>1?'vão ser substituídas':'vai ser substituída'}.`:'',repC?`${qt(repC,'fatura')} de cobrança do arquivo já ${repC>1?'estão':'está'} no aplicativo e ${repC>1?'vão ser substituídas':'vai ser substituída'}, com os pagamentos lançados.`:''].filter(Boolean); if(perg.length&&!confirm(perg.join('\n\n')+'\n\nContinuar?'))return;
-    const vazia=!contas.length&&!novos.length&&!subs().length&&!cobs().length&&!ext().length; const ne=es.length?guardaExt(es):0; for(const k in (d.regras&&typeof d.regras==='object'?d.regras:{}))if(CAT[d.regras[k]]&&/\|[-+]$/.test(k))regras()[k]??=d.regras[k]; if(typeof d.titular==='string'&&d.titular)mem.titular??=d.titular; banMes=null; for(const k in HAB)if(okPes(d.pes?.[k]))mem.pes={...mem.pes,[k]:d.pes[k]}; if(cs.length){const n=new Map(cobs().map(c=>[chCob(c),c])); cs.forEach(c=>n.set(chCob(c),c)); mem.cobs=[...n.values()]} cobForm=null; if(ss.length){const n=new Map(subs().map(s=>[chSub(s),s])); ss.forEach(s=>{const a=n.get(chSub(s)); if(a&&s.parc&&s.resta==null&&a.resta!=null)s.resta=sit({...a,cancel:false}).resta; n.set(chSub(s),s)}); mem.subs=[...n.values()]} subEd=null; ms.forEach(m=>{const v=novos.filter(x=>mesmo(x,m)); if(!v.length)novos.push(m); v.forEach(x=>{if(m.dia!=null&&m.est==null&&x.est!=null)mudaDia(x,m.dia); const h=new Map([...(x.medias||[]),...(m.medias||[])].map(y=>[y.d,y])); const dz=x.dose; Object.assign(x,m); if(dz)x.dose=dz; if(h.size)x.medias=[...h.values()].sort((a,b)=>a.d<b.d?-1:1)})}); mem.meds=novos; medEd=medPr=null; l.forEach(c=>mem.add[id(c)]=c); mem.hist={...mem.hist,...d.hist}; if(Array.isArray(d.tarifas))mem.tarifas=d.tarifas; mem.seq=Math.max(mem.seq||0,+d.seq||+d.versao||0); if(vazia)mem.sujo=false;
-    ano=null; aba=l.length?'casa':ms.length?'meds':ss.length?'subs':cs.length?'cob':'ban'; if(gravarMem(!vazia))avisar('Carreguei '+lista([l.length?qt(l.length,'conta'):'',ms.length?qt(ms.length,'medicamento'):'',ss.length?qt(ss.length,'assinatura'):'',cs.length?qt(cs.length,'fatura')+' de cobrança':'',es.length?`${qt(es.length,'movimento')} de extrato${ne<es.length?` (${ne} ${ne===1?'novo':'novos'})`:''}`:''].filter(Boolean))+'.') }catch(e){ if(e)console.error(e); avisar('Não encontrei contas, medicamentos nem assinaturas nesse arquivo. Escolha o backup .json ou uma versão .html das contas.') } }
+    const vazia=!contas.length&&!novos.length&&!subs().length&&!cobs().length&&!ext().length&&!lanc().length; const ne=es.length?guardaExt(es):0, nl=carregaCon(d); for(const k in (d.regras&&typeof d.regras==='object'?d.regras:{}))if(CAT[d.regras[k]]&&/\|[-+]$/.test(k))regras()[k]??=d.regras[k]; if(typeof d.titular==='string'&&d.titular)mem.titular??=d.titular; banMes=null; for(const k in HAB)if(okPes(d.pes?.[k]))mem.pes={...mem.pes,[k]:d.pes[k]}; if(cs.length){const n=new Map(cobs().map(c=>[chCob(c),c])); cs.forEach(c=>n.set(chCob(c),c)); mem.cobs=[...n.values()]} cobForm=null; if(ss.length){const n=new Map(subs().map(s=>[chSub(s),s])); ss.forEach(s=>{const a=n.get(chSub(s)); if(a&&s.parc&&s.resta==null&&a.resta!=null)s.resta=sit({...a,cancel:false}).resta; n.set(chSub(s),s)}); mem.subs=[...n.values()]} subEd=null; ms.forEach(m=>{const v=novos.filter(x=>mesmo(x,m)); if(!v.length)novos.push(m); v.forEach(x=>{if(m.dia!=null&&m.est==null&&x.est!=null)mudaDia(x,m.dia); const h=new Map([...(x.medias||[]),...(m.medias||[])].map(y=>[y.d,y])); const dz=x.dose; Object.assign(x,m); if(dz)x.dose=dz; if(h.size)x.medias=[...h.values()].sort((a,b)=>a.d<b.d?-1:1)})}); mem.meds=novos; medEd=medPr=null; l.forEach(c=>mem.add[id(c)]=c); mem.hist={...mem.hist,...d.hist}; if(Array.isArray(d.tarifas))mem.tarifas=d.tarifas; mem.seq=Math.max(mem.seq||0,+d.seq||+d.versao||0); if(vazia)mem.sujo=false;
+    ano=null; aba=l.length?'casa':ms.length?'meds':ss.length?'subs':cs.length?'cob':es.length?'ban':'con'; if(gravarMem(!vazia))avisar('Carreguei '+lista([l.length?qt(l.length,'conta'):'',ms.length?qt(ms.length,'medicamento'):'',ss.length?qt(ss.length,'assinatura'):'',cs.length?qt(cs.length,'fatura')+' de cobrança':'',es.length?`${qt(es.length,'movimento')} de extrato${ne<es.length?` (${ne} ${ne===1?'novo':'novos'})`:''}`:'',d.lanc?.length?`${qt(d.lanc.length,'lançamento')} de cartão e contracheque${nl<d.lanc.length?` (${nl} ${nl===1?'novo':'novos'})`:''}`:''].filter(Boolean))+'.') }catch(e){ if(e)console.error(e); avisar('Não encontrei contas, medicamentos nem assinaturas nesse arquivo. Escolha o backup .json ou uma versão .html das contas.') } }
 $('#b-carregar').onclick=()=>$('#arq-dados').click(); $('#arq-dados').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)carregar(f)};
 
 /* ---------- leitura de PDF ---------- */
@@ -650,7 +651,7 @@ async function lerPdf(arq,diz){
   for(let n=1;n<=Math.min(d.numPages,cartao?40:6);n++){ const p=await d.getPage(n),v=p.getViewport({scale:1}); if(n===1)W=v.width; const dy=(n-1)*2000;
     let a=(await p.getTextContent()).items.filter(i=>i.str&&i.str.trim()).map(i=>{const q=P.Util.transform(v.transform,i.transform);return{s:i.str,x0:q[4],x1:q[4]+i.width,y:q[5]+dy}});
     const tx=a.map(i=>i.s).join(''), bons=(tx.match(/[A-Za-zÀ-ú0-9]/g)||[]).length;
-    if(n===1&&/Total de entradas/i.test(a.map(i=>i.s).join(' ')))cartao=true; if(n===1&&/fatura/i.test(tx)&&/Data de vencimento:?\s*\d\d\s+[A-Z]{3}\s+20\d\d/i.test(a.map(i=>i.s).join(' ')))cartao=true; /* fatura de cartão: vai além das 6 páginas e não precisa de OCR */
+    if(n===1&&/Total de entradas/i.test(a.map(i=>i.s).join(' ')))cartao=true; if(n===1&&/fatura/i.test(tx)&&/Data de vencimento:?\s*\d\d\s+[A-Z]{3}\s+20\d\d/i.test(a.map(i=>i.s).join(' ')))cartao=true; if(n===1&&/VALOR TOTAL DESTA FATURA/i.test(a.map(i=>i.s).join(' ')))cartao=true; /* fatura de cartão: vai além das 6 páginas e não precisa de OCR */
     if(!cartao&&(bons<60||bons/tx.length<.5)){ usou=true; diz(`${arq.name}: página ${n} sem texto, passando o OCR…`);
       const k=Math.min(4.2,3500/v.width),vv=p.getViewport({scale:k}),c=document.createElement('canvas'); c.width=vv.width;c.height=vv.height; await p.render({canvasContext:c.getContext('2d'),viewport:vv}).promise;
       const o=await ocr(); await o.setParameters({tessedit_pageseg_mode:'4',user_defined_dpi:String(Math.round(k*72))});
@@ -669,7 +670,7 @@ async function receber(fs,zona,pasta){ if(lendo)return avisar('Espere terminar a
   try{
   irPara(zona==='cob'?'cob':zona==='agua'||aba==='pais'?'pais':'importar'); const diz=t=>$('#prog').textContent=t; let ok=0;
   for(const [i,f] of fs.entries()){ if(parar)break; lidos++; diz(`Lendo ${i+1} de ${fs.length}: ${f.name}`);
-    try{ const r=await lerPdf(f,diz); const c=r.conta; if(r.extrato){if(r.extrato.titular)mem.titular??=r.extrato.titular;exs.n+=guardaExt(r.extrato.rows);exs.pdf++;continue} if(r.fatura&&c.ref.slice(0,4)>=ANO_INICIAL){const g=guardaFatura(r.fatura);fat.pdf++;fat.n+=g.novas;fat.ja+=g.iguais;if(g.sem)fat.sem++;fat.erro.push(...g.erro);continue} if(zona==='cob'&&!r.fatura){pula.nao.push(f.name);continue} if(pasta&&c.tipo==='outra'&&!(r.prova&&c.total>0)){pula.nao.push(f.name);continue}
+    try{ const r=await lerPdf(f,diz); const c=r.conta; if(r.extrato){if(r.extrato.titular)mem.titular??=r.extrato.titular;exs.n+=guardaExt(r.extrato.rows);exs.pdf++;continue} const lc=r.lanc||r.fatura?.lanc; if(lc&&lc.bate!==false)guardaLanc(lc.rows.map(limpaLanc).filter(Boolean)); if(r.lanc){avisar(lc.bate===false?'A soma das linhas não dá o total impresso. Não gravei.':`${lc.k}: gravado na aba Contábil.`);continue} if(r.fatura&&c.ref.slice(0,4)>=ANO_INICIAL){const g=guardaFatura(r.fatura);fat.pdf++;fat.n+=g.novas;fat.ja+=g.iguais;if(g.sem)fat.sem++;fat.erro.push(...g.erro);continue} if(zona==='cob'&&!r.fatura){pula.nao.push(f.name);continue} if(pasta&&c.tipo==='outra'&&!(r.prova&&c.total>0)){pula.nao.push(f.name);continue}
       if(/^\d{4}-\d\d$/.test(c.ref||'')&&c.ref.slice(0,4)<ANO_INICIAL){pula.ant.push(`${f.name} (${nomeZ(c.tipo)}, ${mesTxt(c.ref)})`);continue}
       if(c.ref&&c.total>0&&(c.tipo!=='outra'||c.nome)){ if(jaTem(c)){pula.ja++;if(completar(c))comp++;continue} if(repetida(c)){pula.rep++;continue} }
       if(zona&&r.conta.tipo!==zona){ if(r.conta.tipo==='outra'){r.conta.tipo=zona;delete r.conta.nome;r.avisos.push(`Não reconheci o modelo desta conta de ${nomeZ(zona)}. Complete os campos que faltam.`)} else r.avisos.push(`Você soltou em ${nomeZ(zona)}, mas o PDF é de ${nomeZ(r.conta.tipo)}. Vai ser gravado em ${nomeZ(r.conta.tipo)}${zona==='agua'?', junto das contas da casa':''}.`) } novaRev({...r,arq:f.name}); ok++ }catch(e){ console.error(e); if(pasta||zona==='cob'){pula.nao.push(f.name);continue} novaRev({conta:zona?{tipo:zona}:{tipo:'outra',nome:''},avisos:['Não consegui abrir este PDF ('+(e?.message||e)+'). Dá para preencher à mão.'],arq:f.name}) } }
@@ -740,9 +741,11 @@ function gravar(rs){ rs.forEach(r=>{const c=r.conta,an=contas.find(x=>id(x)===id
 $('#revs').onclick=e=>{ const r=daRev(e); if(!r)return; if(e.target.matches('[data-d]')){revs=revs.filter(x=>x!==r);desRevs()}
   if(e.target.matches('[data-g]')){const {f}=checar(r); if(f.length)return avisar('Preencha ou corrija: '+lista(f)+'.'); gravar([r]); if(!revs.length&&r.antigo)irPara({outra:'casa',agua:'pais'}[r.conta.tipo]||r.conta.tipo)} };
 $('#b-todas').onclick=()=>{ const l=revs.filter(r=>{const {a,f}=checar(r);return !a.length&&!f.length}); if(!l.length)return avisar('Todas têm aviso. Confira e grave uma a uma.'); gravar(l) };
+$('#arq-con').onchange=e=>{const f=[...e.target.files];e.target.value='';receberLanc(f)}; $('#main').addEventListener('change',mudaCon);
+$('#main').addEventListener('toggle',e=>{const k=e.target.dataset?.kd; if(k&&e.target.isConnected&&e.target.open!==conAb.has(k)){e.target.open?conAb.add(k):conAb.delete(k); if(k==='dia'&&e.target.open)desenhar()}},true);
 montar(); desenhar();
 /* aplicativo deixado aberto de um dia para o outro: refaz o estoque, sem atrapalhar quem está digitando */
-let diaTela=hojeN(); addEventListener('visibilitychange',()=>{if(!document.hidden&&hojeN()!==diaTela&&SEM_CONTA.has(aba)&&medEd==null&&medPr==null&&!colando&&subEd==null&&!cobForm&&!recForm&&!lendo){diaTela=hojeN();desenhar()}});
+let diaTela=hojeN(); addEventListener('visibilitychange',()=>{if(!document.hidden&&hojeN()!==diaTela&&SEM_CONTA.has(aba)&&medEd==null&&medPr==null&&!colando&&subEd==null&&!cobForm&&!recForm&&!conForm&&!lendo){diaTela=hojeN();desenhar()}});
 
 /* ---------- aplicativo: uso sem internet e PDFs recebidos pelo "Compartilhar" do celular ---------- */
 if(navigator.serviceWorker?.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>avisar('Versão nova baixada. Feche e abra o aplicativo para usar.'));

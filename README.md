@@ -15,6 +15,7 @@ Aplicativo para acompanhar condomínio, luz, gás e água mês a mês. Lê os PD
    - Pessoas por habitação: nas abas **Casa** e **Pais**, para ver custo e consumo por pessoa.
    - Aba **Receitas**: receitas previstas, próximos recebimentos e o que entrou em cada mês, tirado dos extratos ou lançado à mão.
    - Aba **Conciliação**: lê extratos da Caixa (PDF, com OCR quando é imagem) e do Nubank (PDF ou CSV), confere os saldos e cruza cada movimento com as contas, as cobranças e as transferências entre contas próprias.
+   - Aba **Contábil**: partidas dobradas com extratos, faturas de cartão (Caixa e Nubank) e contracheques; saldo inicial + entradas − saídas = saldo final por conta, faturas, reembolsos, balancete e projeção de 6 meses.
    - Aba **A cobrar**: lê a fatura do Nubank em PDF, separa as compras do cartão adicional, registra os pagamentos e mostra as parcelas que ainda vêm.
 7. Depois de gravar, toque em **Salvar backup**. Limpar os dados do navegador apaga as contas; o backup recupera.
 
