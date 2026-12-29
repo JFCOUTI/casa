@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), {num,r2}=Leitor;
-const ANO_INICIAL='2026', VERSAO='37', CHAVE='casa-app-dados';
+const ANO_INICIAL='2026', VERSAO='38', CHAVE='casa-app-dados';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
@@ -606,8 +606,8 @@ function desenhar(){
   filaG=[]; if(im)desZonas(); else{ $('#main').innerHTML=!contas.length&&!ps&&!SEM_CONTA.has(aba)?INICIO:ABAS[aba][1](); pintarTudo() } rotTudo(); arruma(); barraQ() }
 const INICIO=`<div class="card"><h2>Nenhuma conta neste aparelho</h2><p class="mut" style="margin:6px 0 14px">Carregue o arquivo com os teus dados ou importe os PDFs. Tudo fica guardado só aqui, neste aparelho.</p><div class="acts"><button class="pri" data-carregar>Carregar meus dados</button><button data-imp>Importar PDF</button></div></div>`;
 const irPara=(a,volta)=>{if(!volta&&a!==aba)history.pushState({a},'');aba=a;desenhar();scrollTo(0,0);const n=$('nav'),b=$('nav [aria-selected=true]');n.scrollLeft=b.offsetLeft-n.offsetLeft-(n.clientWidth-b.offsetWidth)/2};
-/* abre na primeira aba quando já há lançamentos; sem eles, na Casa */
-const inicial=()=>lanc().length||ext().length?'con':'casa'; aba=inicial();
+/* abre na primeira aba; num aparelho sem nada, a Casa mostra por onde começar */
+const inicial=()=>contas.length||lanc().length||ext().length?'con':'casa';
 addEventListener('popstate',e=>irPara(e.state?.a||inicial(),true));
 $('nav').onclick=e=>{const a=e.target.dataset.aba; if(a)irPara(a)};
 $('#b-imp').onclick=()=>irPara('importar');
@@ -636,7 +636,7 @@ async function carregar(f){ try{ let t=await f.text(); if(/^\s*</.test(t))t=new 
     if(!l.length&&!ms.length&&!ss.length&&!cs.length&&!es.length&&!d.lanc?.length)throw 0; const rep=l.filter(c=>contas.some(x=>id(x)===id(c))).length;
     const perg=[rep?`${rep} contas do arquivo já estão no aplicativo e vão ser substituídas.`:'',repM?`${repM} medicamentos já estão no aplicativo e vão ser atualizados. O que o arquivo não traz, como quantidade por dia e estoque, fica como está.`:'',repS?`${qt(repS,'assinatura')} do arquivo já ${repS>1?'estão':'está'} no aplicativo e ${repS>1?'vão ser substituídas':'vai ser substituída'}.`:'',repC?`${qt(repC,'fatura')} de cobrança do arquivo já ${repC>1?'estão':'está'} no aplicativo e ${repC>1?'vão ser substituídas':'vai ser substituída'}, com os pagamentos lançados.`:''].filter(Boolean); if(perg.length&&!confirm(perg.join('\n\n')+'\n\nContinuar?'))return;
     const vazia=!contas.length&&!novos.length&&!subs().length&&!cobs().length&&!ext().length&&!lanc().length; const ne=es.length?guardaExt(es):0, nl=carregaCon(d); for(const k in (d.regras&&typeof d.regras==='object'?d.regras:{}))if(CAT[d.regras[k]]&&/\|[-+]$/.test(k))regras()[k]??=d.regras[k]; if(typeof d.titular==='string'&&d.titular)mem.titular??=d.titular; banMes=null; for(const k in HAB)if(okPes(d.pes?.[k]))mem.pes={...mem.pes,[k]:d.pes[k]}; if(cs.length){const n=new Map(cobs().map(c=>[chCob(c),c])); cs.forEach(c=>n.set(chCob(c),c)); mem.cobs=[...n.values()]} cobForm=null; if(ss.length){const n=new Map(subs().map(s=>[chSub(s),s])); ss.forEach(s=>{const a=n.get(chSub(s)); if(a&&s.parc&&s.resta==null&&a.resta!=null)s.resta=sit({...a,cancel:false}).resta; n.set(chSub(s),s)}); mem.subs=[...n.values()]} subEd=null; ms.forEach(m=>{const v=novos.filter(x=>mesmo(x,m)); if(!v.length)novos.push(m); v.forEach(x=>{if(m.dia!=null&&m.est==null&&x.est!=null)mudaDia(x,m.dia); const h=new Map([...(x.medias||[]),...(m.medias||[])].map(y=>[y.d,y])); const dz=x.dose; Object.assign(x,m); if(dz)x.dose=dz; if(h.size)x.medias=[...h.values()].sort((a,b)=>a.d<b.d?-1:1)})}); mem.meds=novos; medEd=medPr=null; l.forEach(c=>mem.add[id(c)]=c); mem.hist={...mem.hist,...d.hist}; if(Array.isArray(d.tarifas))mem.tarifas=d.tarifas; mem.seq=Math.max(mem.seq||0,+d.seq||+d.versao||0); if(vazia)mem.sujo=false;
-    ano=null; aba=l.length?inicial():ms.length?'meds':ss.length?'subs':cs.length?'cob':es.length?'ban':'con'; if(gravarMem(!vazia))avisar('Carreguei '+lista([l.length?qt(l.length,'conta'):'',ms.length?qt(ms.length,'medicamento'):'',ss.length?qt(ss.length,'assinatura'):'',cs.length?qt(cs.length,'fatura')+' de cobrança':'',es.length?`${qt(es.length,'movimento')} de extrato${ne<es.length?` (${ne} ${ne===1?'novo':'novos'})`:''}`:'',d.lanc?.length?`${qt(d.lanc.length,'lançamento')} de cartão e contracheque${nl<d.lanc.length?` (${nl} ${nl===1?'novo':'novos'})`:''}`:''].filter(Boolean))+'.') }catch(e){ if(e)console.error(e); avisar('Não encontrei contas, medicamentos nem assinaturas nesse arquivo. Escolha o backup .json ou uma versão .html das contas.') } }
+    ano=null; aba=l.length?(lanc().length||ext().length?'con':'casa'):ms.length?'meds':ss.length?'subs':cs.length?'cob':es.length?'ban':'con'; if(gravarMem(!vazia))avisar('Carreguei '+lista([l.length?qt(l.length,'conta'):'',ms.length?qt(ms.length,'medicamento'):'',ss.length?qt(ss.length,'assinatura'):'',cs.length?qt(cs.length,'fatura')+' de cobrança':'',es.length?`${qt(es.length,'movimento')} de extrato${ne<es.length?` (${ne} ${ne===1?'novo':'novos'})`:''}`:'',d.lanc?.length?`${qt(d.lanc.length,'lançamento')} de cartão e contracheque${nl<d.lanc.length?` (${nl} ${nl===1?'novo':'novos'})`:''}`:''].filter(Boolean))+'.') }catch(e){ if(e)console.error(e); avisar('Não encontrei contas, medicamentos nem assinaturas nesse arquivo. Escolha o backup .json ou uma versão .html das contas.') } }
 $('#b-carregar').onclick=()=>$('#arq-dados').click(); $('#arq-dados').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)carregar(f)};
 
 /* ---------- leitura de PDF ---------- */
@@ -746,12 +746,14 @@ $('#b-todas').onclick=()=>{ const l=revs.filter(r=>{const {a,f}=checar(r);return
 if(mem.proj)delete mem.proj.outras;
 $('#arq-con').onchange=e=>{const f=[...e.target.files];e.target.value='';receberLanc(f)}; $('#main').addEventListener('change',mudaCon);
 $('#main').addEventListener('toggle',e=>{const k=e.target.dataset?.kd; if(k&&e.target.isConnected&&e.target.open!==conAb.has(k)){e.target.open?conAb.add(k):conAb.delete(k); if((k==='dia'||k.startsWith('m:'))&&e.target.open)desenhar()}},true);
-montar(); desenhar();
+montar(); aba=inicial(); desenhar();
 /* aplicativo deixado aberto de um dia para o outro: refaz o estoque, sem atrapalhar quem está digitando */
 let diaTela=hojeN(); addEventListener('visibilitychange',()=>{if(!document.hidden&&hojeN()!==diaTela&&SEM_CONTA.has(aba)&&medEd==null&&medPr==null&&!colando&&subEd==null&&!cobForm&&!recForm&&!conForm&&!lendo){diaTela=hojeN();desenhar()}});
 
 /* ---------- aplicativo: uso sem internet e PDFs recebidos pelo "Compartilhar" do celular ---------- */
-if(navigator.serviceWorker?.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>avisar('Versão nova baixada. Feche e abra o aplicativo para usar.'));
+/* versão nova que chega logo ao abrir: recarrega sozinho, se ninguém começou a mexer */
+let mexeu=false; ['pointerdown','keydown'].forEach(t=>addEventListener(t,()=>mexeu=true,{once:true,capture:true}));
+if(navigator.serviceWorker?.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(!mexeu&&!lendo&&performance.now()<60000)return location.reload(); avisar('Versão nova baixada. Feche e abra o aplicativo para usar.')});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.error(e));
 if(new URLSearchParams(location.search).has('recebido'))(async()=>{ history.replaceState(null,'','./');
   const c=await caches.open('casa-recebidos'),fs=[]; for(const k of await c.keys()){const r=await c.match(k); fs.push(new File([await r.blob()],decodeURIComponent(r.headers.get('x-nome')||'conta.pdf'),{type:'application/pdf'})); await c.delete(k)}
