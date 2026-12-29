@@ -13,13 +13,15 @@ function guardaLanc(rows){ const dt=new Set(rows.filter(x=>x.f&&!x.soma).map(x=>
 const pessoas=()=>[...new Set([...cobs().map(c=>c.p),...lanc().map(x=>x.quem).filter(Boolean)])], nomeP=p=>mem.apel?.[p]||p.split(' ')[0];
 const pessoaDe=q=>{const s=semA(q); return s?pessoas().find(p=>s.startsWith(semA(nomeP(p)))):null};
 const receb=p=>'A receber: '+p, EMP='Empréstimo', REP='A receber: empréstimo repassado';
-const tipoC=c=>CARTOES.includes(c)||c===EMP?'Passivo':c===PAT?'Patrimônio':/^Receita: /.test(c)?'Receita':/^Despesa: /.test(c)?'Despesa':'Ativo';
+/* dívida renegociada: a conta "Acordo: credor" nasce num ajuste, e o que for pago ao credor dali em diante abate a dívida em vez de virar despesa */
+const acordoDe=(m,s)=>m.v<0?lanc().find(x=>x.k==='Ajuste'&&/^Acordo: /.test(x.cred)&&m.d>=x.d&&s.includes(semA(x.cred.slice(8))))?.cred:null;
+const tipoC=c=>CARTOES.includes(c)||c===EMP||/^Acordo: /.test(c)?'Passivo':c===PAT?'Patrimônio':/^Receita: /.test(c)?'Receita':/^Despesa: /.test(c)?'Despesa':'Ativo';
 /* cada lançamento tem um débito e um crédito do mesmo valor */
 function partidas(){
   const P=[], põe=(d,t,deb,cred,v,m)=>{v=r2(v); if(v<0)[deb,cred,v]=[cred,deb,-v]; if(v)P.push({d,t,deb,cred,v,m:m||d.slice(0,7)})}, r1=ANO_INICIAL+'-01-01', nc=(c,v)=>CAT[c]?(CAT[c][1]==='e'||c==='pixc'&&v>0?'Receita: ':'Despesa: ')+CAT[c][0]:'A classificar';
   for(const [c,v] of Object.entries(mem.ini||{}))põe(r1,'Saldo inicial',c,PAT,v);
   const {R}=concilia(); ext().forEach((m,i)=>{ const c=R[i]?.cat, p=pessoaDe(m.q), s=semA(m.t+' '+(m.q||'')); let o;
-    if(c==='salario')o=CTR; else if(c==='propria')o=TRANS; else if(c==='poup')o='Poupança'; else if(c==='pixc')o='Pix pago no cartão de crédito';
+    if(c==='cartao'&&acordoDe(m,s))o=acordoDe(m,s); else if(c==='salario')o=CTR; else if(c==='propria')o=TRANS; else if(c==='poup')o='Poupança'; else if(c==='pixc')o='Pix pago no cartão de crédito';
     else if(c==='cartao')o=m.k==='Nubank'?'Cartão Nubank':/caixa/.test(s)?'Visa Caixa':'Despesa: Outros cartões'; else if(c==='emprec')o=m.v>0?EMP:REP; else if(c==='empr'&&/emprestimo/.test(s))o=EMP; else if(c==='devol')o=p?receb(p):nc(c); else o=nc(c);
     põe(m.d,nomeQ(m.q)||histB(m.t),m.k,o,m.v) });
   for(const x of lanc()){ if(x.k==='Ajuste'){põe(x.d,x.t,x.deb,x.cred,x.v);continue} const c=catL(x);
@@ -48,13 +50,13 @@ function projeta(P){
   const h=sD(hojeN()), m0=h.slice(0,7), ms=Array.from({length:7},(_,k)=>mesMenos(m0,-k)), fim=ms[6]+'-31', E=[], ev=(d,n,v,k='Caixa')=>{d=util(d<h?h:d); if(d<=fim&&v)E.push({d,n,v:r2(v),k})}, dia4=m=>mesMenos(m,-1)+'-04';
   const ctr=saldoEm(P,CTR), ult=lanc().filter(x=>x.k===CTR&&x.d>=h).map(x=>x.d).sort().at(-1); if(ult&&ctr>0)ev(ult,'Salário já no contracheque',ctr);
   let mf=''; for(const k of CARTOES)for(const f of faturas(P,k).l)if(f.falta>.009){ev(f.f,`Fatura ${k}, o que falta`,-f.falta,k==='Visa Caixa'?'Caixa':'Nubank')} lanc().forEach(x=>{if(x.f>mf)mf=x.f});
-  const nub=s=>/nubank/i.test((s.onde||'')+s.nome)?'Nubank':'Caixa', mAb=new Set(cobs().filter(c=>!c.hist).map(c=>c.venc.slice(0,7)));
+  const nub=s=>/nubank/i.test((s.onde||'')+s.nome)?'Nubank':'Caixa', mAb=new Set(cobs().filter(c=>!c.hist&&!c.nome).map(c=>c.venc.slice(0,7)));
   for(const {s,d} of cobrancas(h,fim,()=>true)){ if(s.rec){ev(antes(d),s.nome,s.valor);continue}
-    if(s.paga){if(d>mf||s.nome===EMP||/empr/i.test(s.nome))ev(d,s.nome,-s.valor,nub(s)); if(!mAb.has(util(d).slice(0,7))&&!semPrazo(s.paga))ev(d,`${s.paga} devolve: ${s.nome}`,s.valor);continue}
+    if(s.paga){if(d>mf||s.nome===EMP||/empr/i.test(s.nome))ev(d,s.nome,-s.valor,nub(s)); if(!mAb.has(util(d).slice(0,7))&&!semPrazo(s.paga)&&!junto(s))ev(d,`${s.paga} devolve: ${s.nome}`,s.valor);continue}
     if(subFora(s))continue;
     if(/boleto|pix|d[eé]bito em conta/i.test(s.onde||'')){ev(d,s.nome,-s.valor,nub(s));continue} /* sai direto da conta, não espera a fatura */
     if(s.parc){if(d>mf)ev(d,s.nome,-s.valor,nub(s))} else ev(dia4(d.slice(0,7)),'Assinaturas do mês anterior',-s.valor) }
-  cobs().filter(c=>cobFalta(c)>0).forEach(c=>ev(c.venc,`Receber de ${c.p}`,cobFalta(c)));
+  cobs().filter(c=>cobFalta(c)>0&&!c.semp).forEach(c=>ev(c.venc,`Receber de ${c.p}`,cobFalta(c)));
   const fut={}; cobFuturas().forEach(([r,x])=>{fut[r]=x.v}); for(const m in fut)if(m+'-04'>mf){ev(m+'-04','Parcelas no cartão adicional',-fut[m],'Nubank');ev(m+'-04','Devolução das parcelas do adicional',fut[m])}
   for(const p in mem.prazos||{}){const v=saldoEm(P,receb(p)); if(!cobs().some(c=>c.p===p)&&v>0&&mem.prazos[p])ev(mem.prazos[p],`Receber de ${p}`,v)}
   fgtsProx(h,fim,P).forEach(([d,v])=>ev(d,'FGTS',v));
