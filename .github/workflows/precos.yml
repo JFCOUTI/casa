@@ -1,0 +1,33 @@
+# Busca a pesquisa semanal de preços da ANP e publica precos.json. Não recebe nem envia dado de quem usa o aplicativo.
+name: Preços dos combustíveis
+on:
+  schedule:
+    - cron: '17 12 * * 1,2,6'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ferramentas/precos.py', '.github/workflows/precos.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency: precos
+jobs:
+  precos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q openpyxl==3.1.5
+      - run: python3 ferramentas/precos.py
+      - name: Publica se mudou
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add precos.json
+          git diff --cached --quiet && { echo 'Sem novidade.'; exit 0; }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm 'Preços da ANP atualizados'
+          git pull -q --rebase origin main
+          git push -q
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true

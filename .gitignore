@@ -1,4 +1,6 @@
 # Este repositório é público: contas e backups nunca entram aqui.
 *.pdf
 *.json
+!precos.json
+*OBZ_BACKUP*
 *CONTAS_DA_CASA*

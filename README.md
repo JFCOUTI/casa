@@ -28,3 +28,6 @@ Aplicativo para acompanhar condomínio, luz, gás e água mês a mês. Lê os PD
 ## Campos
 
 Datas abrem o calendário. Os campos de valor e quantidade aceitam contas, como `120,50 + 33` ou `2 × 30`.
+
+## Preço dos combustíveis
+A ação `Preços dos combustíveis` (`.github/workflows/precos.yml`) baixa a pesquisa semanal da ANP às segundas, terças e sábados e publica `precos.json`, com a média de todas as cidades. O aplicativo só lê esse arquivo: nem a cidade escolhida nem qualquer dado sai do aparelho.
