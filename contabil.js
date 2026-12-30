@@ -26,14 +26,14 @@ const acordoDe=(m,s)=>m.v<0?lanc().find(x=>x.k==='Ajuste'&&/^Acordo: /.test(x.cr
 const tipoC=c=>CARTOES.includes(c)||c===EMP||/^Acordo: /.test(c)?'Passivo':c===PAT?'Patrimônio':/^Receita: /.test(c)?'Receita':/^Despesa: /.test(c)?'Despesa':'Ativo';
 /* cada lançamento tem um débito e um crédito do mesmo valor */
 function partidas(){
-  const P=[], põe=(d,t,deb,cred,v,m,r,lin)=>{v=r2(v); if(v<0)[deb,cred,v]=[cred,deb,-v]; if(v)P.push({d,t,deb,cred,v,m:m||d.slice(0,7),...(r?{r}:{}),...(lin?{lin}:{})})}, r1=ANO_INICIAL+'-01-01', nc=(c,v)=>CAT[c]?(CAT[c][1]==='e'||c==='pixc'&&v>0?'Receita: ':'Despesa: ')+CAT[c][0]:'A classificar';
+  const P=[], põe=(d,t,deb,cred,v,m,r,lin,c)=>{v=r2(v); if(v<0)[deb,cred,v]=[cred,deb,-v]; if(v)P.push({d,t,deb,cred,v,m:m||d.slice(0,7),...(r?{r}:{}),...(lin?{lin}:{}),...(c?{c}:{})})}, r1=ANO_INICIAL+'-01-01', nc=(c,v)=>CAT[c]?(CAT[c][1]==='e'||c==='pixc'&&v>0?'Receita: ':'Despesa: ')+CAT[c][0]:'A classificar';
   for(const [c,v] of Object.entries(mem.ini||{}))põe(r1,'Saldo inicial',c,PAT,v);
   const {R}=concilia(); ext().forEach((m,i)=>{ const c=R[i]?.cat, p=pessoaDe(m.q), s=semA(m.t+' '+(m.q||'')); let o;
     if(c==='cartao'&&acordoDe(m,s))o=acordoDe(m,s); else if(c==='salario')o=CTR; else if(c==='propria')o=TRANS; else if(c==='poup')o='Poupança'; else if(c==='pixc')o='Pix pago no cartão de crédito';
     else if(c==='cartao')o=m.k==='Nubank'?'Cartão Nubank':/caixa/.test(s)?'Visa Caixa':'Despesa: Outros cartões'; else if(c==='emprec')o=m.v>0?EMP:REP; else if(c==='empr'&&/emprestimo/.test(s))o=EMP; else if(c==='devol')o=p?receb(p):nc(c); else o=nc(c);
     põe(m.d,nomeQ(m.q)||histB(m.t),m.k,o,m.v,null,R[i]?.conta?null:m,linE(m,c)) });
   for(const x of lanc()){ if(x.k==='Ajuste'){põe(x.d,x.t,x.deb,x.cred,x.v);continue} const c=catL(x);
-    if(x.k===CTR)põe(x.d,x.t,CTR,nc(c),x.v); else { /* parcela de compra: conta no mês da parcela, não no da compra */ const n=+x.t.match(/\b(\d\d) DE \d\d\b/)?.[1]||1, m=mesMenos(x.d.slice(0,7),1-n); põe(x.d<r1?r1:x.d,x.t,x.quem?receb(x.quem):nc(c),x.k,x.v,m<r1.slice(0,7)?r1.slice(0,7):m,x.quem?null:x,linL(x))} }
+    if(x.k===CTR)põe(x.d,x.t,CTR,nc(c),x.v); else { /* parcela de compra: conta no mês da parcela, não no da compra */ const n=+x.t.match(/\b(\d\d) DE \d\d\b/)?.[1]||1, m=mesMenos(x.d.slice(0,7),1-n); põe(x.d<r1?r1:x.d,x.t,x.quem?receb(x.quem):nc(c),x.k,x.v,m<r1.slice(0,7)?r1.slice(0,7):m,x.quem?null:x,linL(x),x)} }
   return P.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0) }
 const saldoEm=(P,c,ate='9')=>soma(P.filter(p=>p.d<=ate),p=>p.deb===c?p.v:p.cred===c?-p.v:0);
 /* saldo inicial + entradas − saídas = saldo final, mês a mês */
