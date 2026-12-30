@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), {num,r2}=Leitor;
-const ANO_INICIAL='2026', VERSAO='77', CHAVE='casa-app-dados';
+const ANO_INICIAL='2026', VERSAO='78', CHAVE='casa-app-dados';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
@@ -626,14 +626,14 @@ function acaoRec(b){ const d=b.dataset, erro=(t,k)=>{const e=$('#err-rec');e.tex
   else {if('sn' in d)recForm=false; acaoSub(b)} }
 
 /* ---------- navegação ---------- */
-const ABAS={con:['Contábil',vCon],ban:['Conciliação',vBan],rec:['Receitas',vRec],cob:['A cobrar',vCob],cart:['Carteira',vCart],avi:['Avisos',vAvi],orc:['Orçamento',vOrc],cat:['Categorias',vCat],notas:['Notas',vNotas],viag:['Viagens',vViag],comb:['Combustível',vComb],casa:['Casa',vCasa],condominio:['Condomínio',vCond],energia:['Energia',vEner],gas:['Gás',vGas],pais:['Pais',vPais],dia:['Por dia',vDia],subs:['Assinaturas',vSubs],meds:['Remédios',vMeds],importar:['Importar',null]};
-const SEM_CONTA=new Set(['cart','notas','cat','avi','meds','subs','cob','rec','ban','con','orc','viag','comb']);
-function desenhar(){ avC=null; ntM=null;
+const ABAS={con:['Contábil',vCon],ban:['Conciliação',vBan],rec:['Receitas',vRec],cob:['A cobrar',vCob],cart:['Carteira',vCart],avi:['Avisos',vAvi],orc:['Orçamento',vOrc],cat:['Categorias',vCat],notas:['Notas',vNotas],viag:['Viagens',vViag],comb:['Combustível',vComb],casa:['Casa',vCasa],condominio:['Condomínio',vCond],energia:['Energia',vEner],gas:['Gás',vGas],pais:['Pais',vPais],dia:['Por dia',vDia],subs:['Assinaturas',vSubs],meds:['Remédios',vMeds],bus:['Busca',()=>vBus()],importar:['Importar',null]};
+const SEM_CONTA=new Set(['bus','cart','notas','cat','avi','meds','subs','cob','rec','ban','con','orc','viag','comb']);
+function desenhar(){ avC=null; ntM=null; buI=null;
   const anos=[...new Set(contas.map(c=>mesDe(c).slice(0,4)))].sort(); if(!anos.includes(ano))ano=[...new Set(contas.map(c=>c.ref.slice(0,4)))].sort().at(-1)||anos.at(-1)||String(new Date().getFullYear()); if(!anos.length)anos.push(ano);
   $('#f-ano').innerHTML=anos.map(a=>`<option ${a===ano?'selected':''}>${a}</option>`).join('');
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.aba===aba));
   const im=aba==='importar',ps=aba==='pais'; $('#imp').hidden=!im; $('#imp-p').hidden=!ps; $('#conf').hidden=!im&&!ps&&aba!=='cob'; if(ps)$('#imp-p').innerHTML=zonaH('agua',ZP.agua); $('#main').hidden=im; $('#filt').hidden=im||SEM_CONTA.has(aba); $('#f-base').parentElement.hidden=aba==='dia';
-  $('#pend').hidden=!(mem.sujo&&(contas.length||mem.meds?.length||mem.subs?.length||mem.cobs?.length||mem.ext?.length||mem.lanc?.length)); $('#pend-u').textContent=mem.bk?` Último backup: ${horaBR(mem.bk)}.`:'';
+  $('#pend').hidden=aba==='bus'||!(mem.sujo&&(contas.length||mem.meds?.length||mem.subs?.length||mem.cobs?.length||mem.ext?.length||mem.lanc?.length)); $('#pend-u').textContent=mem.bk?` Último backup: ${horaBR(mem.bk)}.`:'';
   $('#sub').textContent=(n=>`${contas.length-n} contas da casa${n?` e ${n} dos pais`:''} · versão ${VERSAO}`)(contas.filter(c=>c.tipo==='agua').length);
   filaG=[]; if(im)desZonas(); else{ $('#main').innerHTML=!contas.length&&!ps&&!SEM_CONTA.has(aba)?INICIO:ABAS[aba][1](); pintarTudo() } rotTudo(); arruma(); barraQ(); rotAvi() }
 const INICIO=`<div class="card"><h2>Nenhuma conta neste aparelho</h2><p class="mut" style="margin:6px 0 14px">Carregue o arquivo com os teus dados ou importe os PDFs. Tudo fica guardado só aqui, neste aparelho.</p><div class="acts"><button class="pri" data-carregar>Carregar meus dados</button><button data-imp>Importar PDF</button></div></div>`;
@@ -644,7 +644,7 @@ addEventListener('popstate',e=>irPara(e.state?.a||inicial(),true));
 $('nav').onclick=e=>{const a=e.target.dataset.aba; if(a)irPara(a)};
 $('#b-imp').onclick=()=>irPara('importar');
 $('#f-ano').onchange=e=>{ano=e.target.value;desenhar()}; $('#f-base').onchange=e=>{base=e.target.value;desenhar()};
-$('#main').onclick=e=>{ const b=e.target.closest('button'); if(!b||acaoLan(b))return; if('fuv' in b.dataset)return fuVer(); if(aba==='meds')return cliqueMed(b); if(aba==='subs')return acaoSub(b); if(aba==='cob')return acaoCob(b); if(aba==='rec')return acaoRec(b); if(aba==='ban')return acaoBan(b); if(aba==='con')return acaoCon(b); if(aba==='avi')return acaoAvi(b); if(aba==='cat')return acaoCat(b); if(aba==='notas')return acaoNota(b); if(aba==='cart')return acaoCart(b); if(aba==='viag')return acaoViag(b); if(aba==='comb')return acaoComb(b); if(aba==='orc'||aba.startsWith('o:'))return acaoOrc(b); const d=b.dataset; if('carregar' in d)return $('#b-carregar').click(); if('imp' in d)return irPara('importar');
+$('#main').onclick=e=>{ const b=e.target.closest('button'); if(!b||acaoLan(b))return; if('fuv' in b.dataset)return fuVer(); if(aba==='bus')return acaoBus(b); if(aba==='meds')return cliqueMed(b); if(aba==='subs')return acaoSub(b); if(aba==='cob')return acaoCob(b); if(aba==='rec')return acaoRec(b); if(aba==='ban')return acaoBan(b); if(aba==='con')return acaoCon(b); if(aba==='avi')return acaoAvi(b); if(aba==='cat')return acaoCat(b); if(aba==='notas')return acaoNota(b); if(aba==='cart')return acaoCart(b); if(aba==='viag')return acaoViag(b); if(aba==='comb')return acaoComb(b); if(aba==='orc'||aba.startsWith('o:'))return acaoOrc(b); const d=b.dataset; if('carregar' in d)return $('#b-carregar').click(); if('imp' in d)return irPara('importar');
   if(d.cat){abertas.has(d.cat)?abertas.delete(d.cat):abertas.add(d.cat);desenhar();[...document.querySelectorAll('[data-cat]')].find(x=>x.dataset.cat===d.cat)?.focus()}
   if(d.ed){const c=contas.find(c=>id(c)===d.ed);novaRev({conta:structuredClone(c),avisos:[],arq:'Editar conta',antigo:d.ed});irPara(c.tipo==='agua'?'pais':'importar')}
   if(d.pg){const c=structuredClone(contas.find(c=>id(c)===d.pg)); c.pago=!quitada(c); if(!c.pago)delete c.pagoEm; porConta(c); gravarMem(); [...document.querySelectorAll('[data-pg]')].find(x=>x.dataset.pg===d.pg)?.focus()}
@@ -788,7 +788,7 @@ $('#b-todas').onclick=()=>{ const l=revs.filter(r=>{const {a,f}=checar(r);return
 if(mem.proj)delete mem.proj.outras;
 $('#arq-foto').onchange=e=>{const f=[...e.target.files];e.target.value='';receberFotos(f)}; $('#arq-con').onchange=e=>{const f=[...e.target.files];e.target.value='';receberLanc(f)}; $('#main').addEventListener('change',mudaCon); $('#main').addEventListener('change',mudaCat); $('#main').addEventListener('change',mudaNota);
 $('#main').addEventListener('toggle',e=>{const k=e.target.dataset?.kd; if(k&&e.target.isConnected&&e.target.open!==conAb.has(k)){e.target.open?conAb.add(k):conAb.delete(k); if((k==='dia'||/^[mn]:/.test(k))&&e.target.open)desenhar()}},true);
-ligaMais(); montar(); separaFarm(); acertaFgts(); separaMeds(); usaCx(); usaCart(); usaCorte(); aba=inicial(); desenhar();
+ligaMais(); ligaBus(); montar(); separaFarm(); acertaFgts(); separaMeds(); usaCx(); usaCart(); usaCorte(); aba=inicial(); desenhar();
 /* aplicativo deixado aberto de um dia para o outro: refaz o estoque, sem atrapalhar quem está digitando */
 let diaAvi=hojeN(); addEventListener('visibilitychange',()=>{if(!document.hidden&&hojeN()!==diaAvi){diaAvi=hojeN();avC=null;rotAvi()}});
 let diaTela=hojeN(); addEventListener('visibilitychange',()=>{if(!document.hidden&&hojeN()!==diaTela&&SEM_CONTA.has(aba)&&medEd==null&&medPr==null&&!colando&&subEd==null&&!cobForm&&!recForm&&!conForm&&avForm==null&&!itEd&&!abaEd&&!lendo){diaTela=hojeN();desenhar()}});
