@@ -63,13 +63,13 @@ function projeta(P){
   const ctr=saldoEm(P,CTR), ult=lanc().filter(x=>x.k===CTR&&x.d>=h).map(x=>x.d).sort().at(-1); if(ult&&ctr>0)ev(ult,'Salário já no contracheque',ctr);
   let mf=''; for(const k of CARTOES)for(const f of faturas(P,k).l)if(f.falta>.009){ev(f.f,`Fatura ${k}, ${f.ab?'aberta, até agora':'o que falta'}`,-f.falta,k==='Visa Caixa'?'Caixa':'Nubank')} lanc().forEach(x=>{if(!x.ab&&x.f>mf)mf=x.f});
   /* fo: fatura aberta. O que já está nela não se estima de novo; das médias entra só o que falta do ciclo */
-  const fo=abertos('Visa Caixa').map(x=>x.f).sort().at(-1)||'', resto=fo?Math.min(1,Math.max(0,(nD(mesMenos(fo.slice(0,7),1)+'-21')-hojeN())/30)):0, naAb=s=>/visa/i.test(s.onde||''), noL=(s,d)=>lanc().some(x=>x.quem===s.paga&&x.f?.slice(0,7)===d.slice(0,7)&&Math.abs(x.v-s.valor)<.05);
+  const fo=abertos('Visa Caixa').map(x=>x.f).sort().at(-1)||'', resto=fo?Math.min(1,Math.max(0,(nD(corteEm('Visa Caixa',mesMenos(fo.slice(0,7),1)))-hojeN())/30)):0, naAb=s=>/visa/i.test(s.onde||''), noL=(s,d)=>lanc().some(x=>x.quem===s.paga&&x.f?.slice(0,7)===d.slice(0,7)&&Math.abs(x.v-s.valor)<.05);
   const nub=s=>/nubank/i.test((s.onde||'')+s.nome)?'Nubank':'Caixa', mAb=new Set(cobs().filter(c=>!c.hist&&!c.nome).map(c=>c.venc.slice(0,7)));
   for(const {s,d} of [...subs().filter(s=>viva(s)&&!s.rec).map(s=>({s,d:adiada(s)})).filter(x=>x.d),...cobrancas(h,fim,()=>true)]){ if(s.rec){ev(antes(d),s.nome,s.valor);continue}
     if(s.paga){if(d>mf&&!(naAb(s)&&d<=fo)||s.nome===EMP||/empr/i.test(s.nome))ev(d,s.nome,-s.valor,nub(s)); if(!mAb.has(util(d).slice(0,7))&&!semPrazo(s.paga)&&!junto(s)&&!noL(s,d))ev(d,`${s.paga} devolve: ${s.nome}`,s.valor);continue}
     if(subFora(s))continue;
     if(/boleto|pix|d[eé]bito em conta/i.test(s.onde||'')){ev(d,s.nome,-s.valor,nub(s));continue} /* sai direto da conta, não espera a fatura */
-    if(s.parc){if(d>mf&&!(naAb(s)&&d<=fo))ev(d,s.nome,-s.valor,nub(s))} else { let q=dia4(d.slice(0,7)); if(fo&&!/nubank/i.test(s.onde||'')){ if(faturaDe(d)===fo){if(abertos('Visa Caixa').some(x=>Math.abs(x.v-s.valor)<.005&&Math.abs(nD(x.d)-nD(d))<=3))continue; q=fo} else if(q.slice(0,7)===fo.slice(0,7))continue } ev(q,'Assinaturas do mês anterior',-s.valor) } }
+    if(s.parc){if(d>mf&&!(naAb(s)&&d<=fo))ev(d,s.nome,-s.valor,nub(s))} else { const k=cartS(s), q=faturaDe(d,k); if(q.slice(0,7)<=fechadaM(k)||abertos(k).some(x=>x.f===q&&Math.abs(x.v-s.valor)<.005&&Math.abs(nD(x.d)-nD(d))<=3))continue; ev(q,'Assinaturas no cartão',-s.valor,k==='Cartão Nubank'?'Nubank':'Caixa') } }
   cobs().filter(c=>cobFalta(c)>0&&!c.semp).forEach(c=>ev(c.venc,`Receber de ${c.p}`,cobFalta(c)));
   const fut={}; cobFuturas().forEach(([r,x])=>{fut[r]=x.v}); for(const m in fut)if(m+'-04'>mf){ev(m+'-04','Parcelas no cartão adicional',-fut[m],'Nubank');ev(m+'-04','Devolução das parcelas do adicional',fut[m])}
   for(const p in mem.prazos||{}){const v=saldoEm(P,receb(p)); if(!cobs().some(c=>c.p===p)&&v>0&&mem.prazos[p])ev(mem.prazos[p],`Receber de ${p}`,v)}
@@ -99,6 +99,7 @@ function vCon(){
   const neg=J.L.find(x=>x.cx<0), semP=!cs.includes('Poupança')||mem.ini?.['Poupança']!=null;
   return `<div class="grid"><div class="card wide kpis">${kpi('Contas hoje',brl(soma(bancos,sN)),bancos.map(b=>`${b} ${brl(sN(b))}`).join(' · '),'hero')}${kpi('Falta pagar nos cartões',dev?brl(dev):'Zerados',fs.map(([k,f])=>`${k} ${zt(soma(f.l,x=>x.ab?0:x.falta))}`).join(' · ')+(abr?` · fatura aberta ${brl(abr)}`:''))}${kpi('A receber',brl(soma(ps.filter(c=>c!==REP),c=>Math.max(0,sN(c)))),'reembolsos')}${kpi('Em '+mesTxt(J.L.at(-1).m),bm(r2(J.L.at(-1).cx+J.L.at(-1).nu)),'saldo projetado das contas')}</div>
   ${vDre(P,J)}
+  ${vCorte()}
   ${cardR('k-proj','Saldo projetado, 6 meses',bm(J.L.at(-1).cx),'Parte do saldo de hoje e soma só o que já se conhece, mais as médias. O Nubank recebe da Caixa o que precisa para pagar o que sai dele.',`${neg?`<p class="flag" style="white-space:normal">Neste ritmo a Caixa fica negativa em ${mesTxt(neg.m)}: ${bm(neg.cx)}.</p>`:''}${graf({modo:'linha',desc:'Saldo projetado da Caixa no fim de cada mês',rot:J.L.map(x=>MES[+x.m.slice(5)-1]),mL:74,series:[{nome:'Caixa',cor:'var(--c1)',d:J.L.map(x=>x.cx)}],fmt:brl,eixo:v=>brl(v,0)})}
   ${tb4(J.L.map(x=>({m:x.m,ini:x.ci,e:x.ce,x:x.co,f:x.cx})),0)}
   <details class="fmes" data-kd="nub" ${conAb.has('nub')?'open':''}><summary><span>Conta Nubank</span><b>${brl(J.L.at(-1).nu)}</b></summary>${tb4(J.L.map(x=>({m:x.m,ini:x.ni,e:x.ne,x:x.ns,f:x.nu})),0)}</details>
@@ -130,7 +131,12 @@ async function receberLanc(fs){ if(lendo)return avisar('Espere terminar a leitur
   gravarMem(nv>0); avisar(nv?`${qt(nv,'linha')} ${nv>1?'novas':'nova'}.`:'Nada novo.') }
 /* ---------- fotos da fatura aberta ---------- */
 /* a fatura da Caixa vence no dia 1º e fecha perto do dia 21 */
-const faturaDe=d=>mesMenos(d.slice(0,7),+d.slice(8)>=21?-2:-1)+'-01';
+/* corte do cartão: quantos dias antes do último dia do mês a fatura vira. A compra desse dia em diante cai na fatura seguinte.
+   Só serve para estimar o que ainda não tem fatura: na fatura fechada vale o que está impresso nela */
+const CORTE={'Visa Caixa':9,'Cartão Nubank':5}, VENCE={'Visa Caixa':'01','Cartão Nubank':'02'}, corteN=k=>mem.corte?.[k]??CORTE[k], corteEm=(k,m)=>sD(nD(mesMenos(m,-1)+'-01')-1-corteN(k)), faturaDe=(d,k='Visa Caixa')=>mesMenos(d.slice(0,7),d>=corteEm(k,d.slice(0,7))?-2:-1)+'-'+VENCE[k], cartS=s=>/nubank/i.test((s.onde||'')+s.nome)?'Cartão Nubank':'Visa Caixa';
+/* a fatura fechada mais nova de cada cartão */
+const fechadaM=k=>lanc().filter(x=>x.k===k&&x.f&&!x.ab).map(x=>x.f.slice(0,7)).sort().at(-1)||'';
+function vCorte(){ const h=sD(hojeN()), m=h.slice(0,7), ks=CARTOES.filter(k=>lanc().some(x=>x.k===k)); return ks.length?cardR('k-corte','Corte dos cartões',ks.map(k=>`${k.split(' ').at(-1)} ${dBR(corteEm(k,m)).slice(0,5)}`).join(' · '),'A compra feita do dia do corte em diante cai na fatura seguinte.',`<div class="form">${ks.map(k=>`<label>${esc(k)}: dias antes do último dia do mês<input data-kco="${esc(k)}" value="${corteN(k)}" ${campoQ(0)}></label>`).join('')}</div>${ks.map(k=>`<h3 class="sm" style="margin:14px 0 2px">${esc(k)}</h3><div class="tw"><table class="cmp"><thead><tr><th class="l">Corte</th><th>Compras de</th><th>até</th><th>Fatura vence</th></tr></thead><tbody>${[0,1,2].map(i=>{const a=mesMenos(m,1-i), b=mesMenos(m,-i), de=corteEm(k,a), c=corteEm(k,b); return `<tr><td class="l">${dBR(c)}</td><td>${dBR(de).slice(0,5)}</td><td>${dBR(sD(nD(c)-1)).slice(0,5)}</td><td>${dBR(util(faturaDe(de,k)))}</td></tr>`}).join('')}</tbody></table></div>`).join('')}<p class="mut sm" style="margin-top:10px">Serve para o previsto e o saldo projetado, no que ainda não tem fatura. Na fatura já importada vale o que está nela.</p>`):'' }
 let fotos=null;
 async function lerFoto(f){ const b=await createImageBitmap(f), k=b.width<1000||b.width>1500?1200/b.width:1, c=document.createElement('canvas'); c.width=Math.round(b.width*k);c.height=Math.round(b.height*k); const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(b,0,0,c.width,c.height); b.close?.();
   const I=g.getImageData(0,0,c.width,c.height), D=I.data, cor=new Uint8Array(D.length/4); for(let i=0,j=0;i<D.length;i+=4,j++){const r=D[i],z=D[i+2]; cor[j]=z-r>70?1:r-z>70?2:0; const m=Math.min(r,D[i+1],z)<190?0:255; D[i]=D[i+1]=D[i+2]=m} g.putImageData(I,0,0);

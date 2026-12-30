@@ -28,8 +28,8 @@ function pagoEm(P){ const h=sD(hojeN()), O=new Map(), r1=ANO_INICIAL+'-01'; for(
 /* realizado do DRE no regime escolhido */
 function realizaD(P,O){ if(!cxOn())return realiza(P); const as=valSubs(), B=itensB(), M={}, I=[], põe=(k,v,m,p)=>{(M[m]??={})[k]=r2((M[m][k]||0)+v); I.push({k,v,m,p})}; for(const p of P){ const r=linhaD(p,as,B); if(!r)continue; const l=p.c&&O.get(p.c); if(!l){põe(r[0],r[1],p.m,p);continue} l.filter(y=>!y.fut).forEach(y=>põe(r[0],r2(r[1]*y.v/p.c.v),y.m,p)) } return {M,I} }
 /* em que mês do previsto cai a assinatura ou parcela; e as cobranças do ano, com a de dezembro anterior, que é paga em janeiro */
-const mesPr=(s,d)=>{const m=d.slice(0,7); return s.parc?(/visa|nubank|cart/i.test(s.onde||'')&&!cxOn()?mesMenos(m,1):m):cxOn()&&!s.rec&&!diretaRE.test(s.onde||'')?mesMenos(m,-1):m};
-function cobPr(a){ const dz=(a-1)+'-12', l=cobrancas(dz+'-01',(+a+1)+'-01-31',()=>true); if(cxOn())subs().forEach((s,i)=>{ if(!viva(s)||!s.prox||s.rec||s.parc||l.some(c=>c.s===s&&c.d.slice(0,7)===dz))return; const d=maisMes(s.prox,(sit(s).k-1)*s.per); if(d.slice(0,7)===dz)l.push({s,i,d}) }); return l }
+const mesPr=(s,d)=>{const m=d.slice(0,7); return s.parc?(/visa|nubank|cart/i.test(s.onde||'')&&!cxOn()?mesMenos(m,1):m):cxOn()&&!s.rec&&!diretaRE.test(s.onde||'')?(mem.corte?faturaDe(d,cartS(s)).slice(0,7):mesMenos(m,-1)):m};
+function cobPr(a){ const de=(a-1)+'-11-01', l=cobrancas(de,(+a+1)+'-01-31',()=>true); if(cxOn())subs().forEach((s,i)=>{ if(!viva(s)||!s.prox||s.rec||s.parc)return; for(const n of [1,2]){const d=maisMes(s.prox,(sit(s).k-n)*s.per); if(d>=de&&d<a+'-01-01'&&!l.some(c=>c.s===s&&c.d===d))l.push({s,i,d})} }); return l }
 const mesesD=a=>Array.from({length:12},(_,i)=>a+'-'+String(i+1).padStart(2,'0'));
 /* FGTS: cai no terceiro dia útil. O valor previsto é o do mesmo mês do último ano com extrato, sem os saques avulsos, que caem no meio do mês */
 const util3=m=>{let d=util(m+'-01'); for(let i=0;i<2;i++)d=util(sD(nD(d)+1)); return d};
@@ -145,12 +145,15 @@ function acaoDre(b){ const d=b.dataset; if('dv' in d){dreV=d.dv;desenhar();$(`[d
   return false }
 function mudaDre(e){ const d=e.target.dataset||{}, v=e.target.value, on=e.target.checked; if('dm' in d){dreM=v;desenhar()} else if('da' in d){dreA=v;desenhar()} else if('do' in d){(mem.dre??={})[d.do]=on;gravarMem()} else if('dt' in d)dreT=on;
   else if('dn' in d){refaz(()=>{const n=mem.nec??={}; if(v)n[d.dn]=v;else delete n[d.dn]}); const y=e.target.getBoundingClientRect().top; gravarMem(); const s=[...document.querySelectorAll('[data-dn]')].find(x=>x.dataset.dn===d.dn); if(s){scrollBy(0,s.getBoundingClientRect().top-y);s.focus({preventScroll:true})}}
+  else if('kco' in d){const q=valorQ(e.target); if(q.e||q.v==null||!Number.isInteger(q.v)||q.v<0||q.v>27)return avisar('Use um número inteiro de 0 a 27 dias.'),true; refaz(()=>{mem.corte={...CORTE,...mem.corte,[d.kco]:q.v}}); gravarMem(); avisar(`${d.kco}: corte ${qt(q.v,'dia')} antes do último dia do mês.`)}
   else if('dp' in d){const q=valorQ(e.target); if(q.e||q.v<0)return avisar('Confira o valor.'),true; const a=dreM.slice(0,4); if(!fixado(a))fixaD(a); mesesD(a).filter(m=>m===dreM||dreT&&m>dreM).forEach(m=>{const o=mem.orc[m]??={}; if(q.v)o[d.dp]=q.v;else delete o[d.dp]}); gravarMem()}
   else return false; return true }
 /* quem já usava passa a contar o cartão no pagamento, uma vez só */
 function usaCx(){ if(mem.dre?.cx==null&&lanc().length)refaz(()=>{(mem.dre??={}).cx=true}) }
+/* passa a usar o corte de cada cartão para saber em que fatura cai a assinatura */
+function usaCorte(){ if(!mem.corte&&lanc().length)refaz(()=>{mem.corte={...CORTE}}) }
 /* previsto fixado antes de a farmácia do convênio ter linha própria: separa do plano, sem mudar a soma */
 function separaFarm(){ if(!mem.orc||!lanc().length)return; let f=null; for(const m in mem.orc){const o=mem.orc[m]; if(o.farm==null&&o.saudef){f??=preve(m.slice(0,4),partidas())[m].farm||0; const v=Math.min(f,o.saudef); o.farm=v; o.saudef=r2(o.saudef-v)}} }
 /* junta do backup: fica o que já foi escolhido neste aparelho */
-function carregaDre(d){ const ob=x=>x&&typeof x==='object'?x:{}; for(const m in ob(d.orc))if(/^20\d\d-(0[1-9]|1[0-2])$/.test(m)&&!mem.orc?.[m]){const o={}; for(const k in ob(d.orc[m]))if(DN[k.split('@')[0]]&&isFinite(d.orc[m][k])&&typeof d.orc[m][k]==='number')o[k]=d.orc[m][k]; (mem.orc??={})[m]=o}
+function carregaDre(d){ if(!mem.corte&&d.corte&&CARTOES.every(k=>Number.isInteger(d.corte[k])&&d.corte[k]>=0&&d.corte[k]<=27))mem.corte=Object.fromEntries(CARTOES.map(k=>[k,d.corte[k]])); const ob=x=>x&&typeof x==='object'?x:{}; for(const m in ob(d.orc))if(/^20\d\d-(0[1-9]|1[0-2])$/.test(m)&&!mem.orc?.[m]){const o={}; for(const k in ob(d.orc[m]))if(DN[k.split('@')[0]]&&isFinite(d.orc[m][k])&&typeof d.orc[m][k]==='number')o[k]=d.orc[m][k]; (mem.orc??={})[m]=o}
   for(const k in ob(d.nec))if(NEC[d.nec[k]]&&/^[li]:/.test(k))(mem.nec??={})[k]??=d.nec[k]; for(const [k] of [...DOPC,['saldo'],['cx']])if(typeof d.dre?.[k]==='boolean')(mem.dre??={})[k]??=d.dre[k] }
