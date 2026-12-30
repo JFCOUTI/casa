@@ -1,7 +1,7 @@
 {
-  "name": "Contas da casa",
-  "short_name": "Casa",
-  "description": "Contas da casa mês a mês, guardadas só no aparelho.",
+  "name": "OBZ - Orçamento Base Zero",
+  "short_name": "OBZ",
+  "description": "Orçamento base zero, contas e viagens, com os dados guardados só no aparelho.",
   "lang": "pt-BR",
   "id": "./",
   "start_url": "./",

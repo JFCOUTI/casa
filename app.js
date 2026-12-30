@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), {num,r2}=Leitor;
-const ANO_INICIAL='2026', VERSAO='50', CHAVE='casa-app-dados';
+const ANO_INICIAL='2026', VERSAO='51', CHAVE='casa-app-dados';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
@@ -634,7 +634,7 @@ $('#main').onclick=e=>{ const b=e.target.closest('button'); if(!b)return; if(aba
 /* ---------- salvar cópia ---------- */
 $('#b-salvar').onclick=()=>{ if(!contas.length&&!mem.meds?.length&&!mem.subs?.length&&!mem.cobs?.length&&!mem.ext?.length&&!mem.lanc?.length)return avisar('Ainda não há nada para guardar.');
   const a=new Date(),p=n=>String(n).padStart(2,'0'); mem.seq=(mem.seq||0)+1;
-  const nome=`${p(mem.seq)}_CONTAS_DA_CASA_BACKUP_${p(a.getDate())}${p(a.getMonth()+1)}${a.getFullYear()}_${p(a.getHours())}${p(a.getMinutes())}.json`;
+  const nome=`${p(mem.seq)}_OBZ_BACKUP_${p(a.getDate())}${p(a.getMonth()+1)}${a.getFullYear()}_${p(a.getHours())}${p(a.getMinutes())}.json`;
   const l=document.createElement('a'); l.href=URL.createObjectURL(new Blob([JSON.stringify({app:'contas-da-casa',seq:mem.seq,gerado:a.toISOString(),contas,meds:mem.meds||[],subs:mem.subs||[],cobs:mem.cobs||[],ext:mem.ext||[],lanc:mem.lanc||[],ini:mem.ini||{},apel:mem.apel||{},prazos:mem.prazos||{},proj:mem.proj||{},unicos:mem.unicos||{},orc:mem.orc||{},nec:mem.nec||{},abasO:mem.abasO||[],ordem:mem.ordem||null,avz:mem.avz||{},msgs:mem.msgs||{},contatos:mem.contatos||{},agenda:mem.agenda||[],obz:mem.obz||null,viag:mem.viag||[],obzV:mem.obzV===true,foraO:mem.foraO||{},modo:mem.modo||{},dre:mem.dre||{},regras:mem.regras||{},titular:mem.titular||null,pes:mem.pes||{},hist:mem.hist||{},tarifas:mem.tarifas||null})],{type:'application/json'}));
   l.download=nome; l.click(); setTimeout(()=>URL.revokeObjectURL(l.href),60000); mem.sujo=false; gravarMem(false); avisar('Backup gerado: '+nome) };
 /* aceita o backup .json e também as versões antigas em .html, que trazem os dados dentro */

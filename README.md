@@ -1,4 +1,4 @@
-# Contas da casa
+# OBZ - Orçamento Base Zero
 
 Aplicativo para acompanhar condomínio, luz, gás e água mês a mês. Lê os PDFs das contas no próprio aparelho, com OCR quando o PDF não tem texto, e funciona sem internet.
 

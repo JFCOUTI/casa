@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
-<title>Contas da casa</title>
+<title>OBZ - Orçamento Base Zero</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icones/icone-192.png">
 <link rel="apple-touch-icon" href="icones/apple-180.png">
-<meta name="apple-mobile-web-app-title" content="Casa">
+<meta name="apple-mobile-web-app-title" content="OBZ">
 <meta name="theme-color" content="#1b64be">
 <script src="tema.js"></script>
 <style>
@@ -98,6 +98,7 @@ pre{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;backgroun
 .cks{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:6px}.ckm{display:flex!important;align-items:center;gap:8px;min-height:40px;font-size:14px!important;color:var(--ink)!important}.form .ckm input,.ckm .ck{display:inline-block;flex:none;width:22px;height:22px;min-height:22px;margin:0;padding:0}.agd{border-top:1px solid var(--line);padding:12px 0 4px}.agd .form{margin:0 0 10px}.agd label:has(select){grid-column:1/-1}
 .kpi b .bad,.cmp td .bad,.cmp td.bad{color:var(--bad,#b42318)}
 :root[data-tema=escuro] .kpi b .bad,:root[data-tema=escuro] .cmp td .bad,:root[data-tema=escuro] .cmp td.bad{color:#ff9a8f}
+.marca{display:flex;gap:12px;align-items:center}.marca img{flex:none}.marca h1{font-size:20px;line-height:1.25}.marca .mut{font-size:13.5px}
 .fv{grid-template-columns:3fr 2fr;margin-top:10px}
 .zl{border-top:1px solid var(--line);padding:14px 0}.zl:first-of-type{margin-top:8px}.zl .form{grid-template-columns:minmax(105px,2fr) 3fr;margin:8px 0 0}
 #b-avi{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;width:100%;text-align:left;margin-top:14px;padding:10px 14px;background:var(--warnbg);color:var(--warnink);border-color:transparent}#b-avi.urg{box-shadow:inset 4px 0 0 var(--bad)}
@@ -126,7 +127,7 @@ pre{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;backgroun
 <body>
 <div class="wrap">
 <header>
-  <div><h1>Contas da casa</h1><p class="mut" id="sub"></p></div>
+  <div class="marca"><img src="icones/icone-192.png" width="52" height="52" alt=""><div><h1>OBZ - Orçamento Base Zero</h1><p class="mut" id="sub"></p></div></div>
   <div class="acts"><button id="b-tema"></button><button id="b-carregar">Carregar dados</button><button id="b-salvar">Salvar backup</button><button class="pri" id="b-imp">Importar PDF</button></div>
 </header>
 <button id="b-avi" hidden></button>
