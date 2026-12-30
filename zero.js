@@ -4,7 +4,7 @@ const obz=()=>{const z=mem.obz??={}; z.l??={}; z.d??=[]; return z}, ZDEST=['Rese
 /* valores por mês: média dos meses que ainda vêm no ano do próximo mês, para o 13º e as anuidades entrarem divididos */
 function baseZ(){ const P=partidas(), h=hojeMes(), a=mesMenos(h,-1).slice(0,4), ms=mesesD(a).filter(m=>m>=h), PV=prevD(a,P)||preve(a,P), T=somaD(ms.map(m=>PV[m])), n=ms.length||1, R=resD(T), pm=k=>r2(valD(T,k)/n), {M}=realiza(P), q=meses12(), hab=k=>q.length?r2(soma(q,m=>M[m]?.[k]||0)/q.length):0;
   const L=['casa',...MENS].map(k=>({k,n:k==='casa'?DN.casa:nomeMe(k),hab:hab(k),at:pm(k)})).filter(x=>x.k!=='casa'||x.hab||x.at||mem.proj?.casa!=null).sort((x,y)=>y.hab-x.hab);
-  const F=[...['farm','saudef','outf'].map(k=>[k,'folha']),['empr','folha'],['ocart','dívida'],['parc','aba Assinaturas'],['assin','aba Assinaturas'],...abasO().map(o=>[chO(o),'aba própria'])].map(([k,o])=>({n:DN[k],o,v:pm(k)})).filter(x=>x.v>0);
+  const F=[...['farm','saudef','outf'].map(k=>[k,'folha']),['empr','folha'],['ocart','dívida'],['parc','aba Assinaturas'],['assin','aba Assinaturas'],...abasO().map(o=>[chO(o),'aba própria'])].map(([k,o])=>({k,n:DN[k],o,v:pm(k)})).filter(x=>x.v>0);
   return {a,n,rec:r2(R.l/n),L,F,fix:soma(F,x=>x.v)} }
 let zB=null, zNovo=false;
 const zLin=()=>soma(zB.L,x=>obz().l[x.k]?.v||0), zDes=()=>soma(obz().d,x=>x.v), zFalta=()=>r2(zB.rec-zB.fix-zLin()-zDes()), zSem=()=>zB.L.filter(x=>obz().l[x.k]?.v==null).length;
