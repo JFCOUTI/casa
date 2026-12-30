@@ -160,7 +160,7 @@ pre{white-space:pre-wrap;font-size:calc(12px*var(--f));max-height:240px;overflow
   <div class="grid" id="revs" style="grid-template-columns:minmax(0,1fr)"></div>
 </section>
 <input type="file" id="arq-foto" accept="image/*" multiple hidden>
-<input type="file" id="arq-con" accept="application/pdf,.pdf" multiple hidden>
+<input type="file" id="arq-con" accept="application/pdf,.pdf,text/csv,.csv" multiple hidden>
 <input type="file" id="arq-ext" accept="application/pdf,.pdf,text/csv,.csv" multiple hidden>
 <main id="main"></main>
 </div>
@@ -168,12 +168,14 @@ pre{white-space:pre-wrap;font-size:calc(12px*var(--f));max-height:240px;overflow
 <input type="file" id="arq-img" accept="image/*" multiple hidden>
 <input type="file" id="arq-tudo" accept=".pdf,.csv,.xml,.json,.html,application/pdf,text/csv,text/xml,application/xml,application/json,text/html" multiple hidden>
 <div id="calc" role="group" aria-label="Contas no campo" hidden><p id="calc-r" aria-live="polite"></p><div><button tabindex="-1" data-op="+" aria-label="mais">+</button><button tabindex="-1" data-op="−" aria-label="menos">−</button><button tabindex="-1" data-op="×" aria-label="vezes">×</button><button tabindex="-1" data-op="÷" aria-label="dividido por">÷</button><button tabindex="-1" data-op="(" aria-label="abre parêntese">(</button><button tabindex="-1" data-op=")" aria-label="fecha parêntese">)</button><button tabindex="-1" class="pri" data-op="=" aria-label="igual">=</button></div></div>
-<div id="m-mais" role="group" aria-label="Importar" hidden>
+<button id="b-lanc" hidden></button>
+<div id="m-mais" role="group" aria-label="Lançar ou importar" hidden>
+  <button data-ma="b-lanc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>Lançar despesa</button>
   <button data-ma="arq-cam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>Câmera</button>
   <button data-ma="arq-img"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="16" cy="9" r="1.6"/><path d="M3 17l5-5 7 8"/></svg>Fotos</button>
   <button data-ma="arq-tudo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/></svg>Arquivos</button>
 </div>
-<button id="b-mais" aria-label="Importar" aria-expanded="false" aria-controls="m-mais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<button id="b-mais" aria-label="Lançar ou importar" aria-expanded="false" aria-controls="m-mais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 <dialog id="dlg" aria-labelledby="dlg-t"></dialog>
 <script src="parser.js"></script>
 <script src="contabil.js"></script>
@@ -189,6 +191,7 @@ pre{white-space:pre-wrap;font-size:calc(12px*var(--f));max-height:240px;overflow
 <script src="categorias.js"></script>
 <script src="notas.js"></script>
 <script src="carteira.js"></script>
+<script src="lancar.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

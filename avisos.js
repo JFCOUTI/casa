@@ -78,7 +78,7 @@ function carregaAvi(d){ const ob=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:
 
 /* ---------- botão "+": tudo entra pelo mesmo lugar e o aplicativo separa ---------- */
 function ligaMais(){ const m=$('#m-mais'), b=$('#b-mais'), abre=s=>{m.hidden=!s;b.setAttribute('aria-expanded',s)};
-  $('#b-avi').onclick=()=>irPara('avi'); b.onclick=()=>{abre(m.hidden); if(!m.hidden)m.querySelector('button').focus()}; m.onclick=e=>{const q=e.target.closest('[data-ma]')?.dataset.ma; if(!q)return; abre(false); $('#'+q).click()};
+  $('#b-lanc').onclick=lnAbre; $('#b-avi').onclick=()=>irPara('avi'); b.onclick=()=>{abre(m.hidden); if(!m.hidden)m.querySelector('button').focus()}; m.onclick=e=>{const q=e.target.closest('[data-ma]')?.dataset.ma; if(!q)return; abre(false); $('#'+q).click()};
   addEventListener('pointerdown',e=>{if(!m.hidden&&!m.contains(e.target)&&!b.contains(e.target))abre(false)}); addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.hidden){abre(false);b.focus()}});
   for(const q of ['arq-cam','arq-img','arq-tudo'])$('#'+q).onchange=e=>{const f=[...e.target.files];e.target.value='';ntCam=q==='arq-cam';separa(f)} }
 async function separa(fs){ if(!fs.length)return; if(lendo)return avisar('Espere terminar a leitura atual.'); const eh=(f,r,t)=>r.test(f.name)||t.test(f.type), dados=fs.filter(f=>eh(f,/\.(json|html?)$/i,/json|html/)), csv=fs.filter(f=>eh(f,/\.csv$/i,/csv/)), xml=fs.filter(f=>eh(f,/\.xml$/i,/(text|application)\/xml/)), pdf=fs.filter(f=>eh(f,/\.pdf$/i,/pdf/)), img=fs.filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name)), n=xml.length+dados.length+csv.length+pdf.length+img.length;
