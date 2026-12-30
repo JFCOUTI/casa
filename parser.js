@@ -195,9 +195,15 @@ function contracheque(L){
       if(/ADIANT\.CR.DITO/i.test(x[2]))continue; /* adiantamento que já caiu na conta: é transferência, não desconto */ r.push({k:'Contracheque',d:iso(d[1],d[2],d[3]),t:x[2],v}) }
     if(!r.length||!b.some(t=>(t.match(/\d[\d.]*,\d{2}/g)||[]).some(y=>Math.abs(num(y)-s)<.006)))bate=false; rows.push(...r) }
   return n&&rows.length?{k:'Contracheque',rows,bate}:null }
+/* planilha de evolução do contrato de empréstimo da Caixa */
+function emprestimo(txt){ if(!/Planilha de Evolu..o do Contrato/i.test(txt))return null; const D='(\\d\\d)/(\\d\\d)/(20\\d\\d)', dt=m=>m?iso(m[1],m[2],m[3]):null, t=txt.replace(/\s+/g,' '), a=(re)=>t.match(re);
+  const nu=a(/(\d{2}\.\d{4}\.\d{3}\.\d{7}-\d\d)/), em=a(new RegExp('Posi..o da d.vida em '+D,'i')), dc=a(new RegExp('Vencimento do contrato '+D,'i')), vs=a(new RegExp('\\(valor l.quido\\) R\\$ '+VAL+' R\\$ '+VAL+' R\\$ '+VAL+' R\\$ '+VAL,'i')), pz=a(/Prazo de Amortiza..o (\d+) parcelas/i), tx=a(/(\d+,\d+)% a\.m\.? (\d+,\d+)% a\.a\.? (\d+,\d+)% (\d+,\d+)%/i), sd=a(new RegExp('Saldo devedor: R\\$ '+VAL,'i')), pc=v=>parseFloat(v.replace(',','.'));
+  const P=[...txt.matchAll(new RegExp('^(\\d{1,3}) Parcela (\\S+) '+D,'gm'))].map(m=>({n:+m[1],s:m[2],d:iso(m[3],m[4],m[5])})), F=P.filter(p=>/^(A|Venc|Em|Atra)/i.test(p.s)&&!/^Antec/i.test(p.s)); if(!em||!vs||!tx||!P.length)return {erro:true};
+  return {ct:{num:nu?nu[1]:'',ini:dt(dc),val:num(vs[2]),lib:num(vs[3]),prz:pz?+pz[1]:P.length,pri:P[0].d,cet:pc(tx[4]),saldo:sd?num(sd[1]):null,em:dt(em)},i:pc(tx[1]),v:num(vs[4]),q:F.length,prox:F.length?F[0].d:null,ok:P.length===(pz?+pz[1]:-1)} }
 function ler(its,W){
   const L=linhas(its),txt=L.map(l=>l.t).join('\n'), fa=fatura(txt); if(fa)return {conta:{tipo:'outra',nome:'',ref:fa.ref,venc:fa.venc},avisos:[],prova:false,texto:txt,fatura:fa};
   const lc=cartaoCaixa(txt)||contracheque(L); if(lc)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,lanc:lc};
+  const em=emprestimo(txt); if(em)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,emp:em};
   const ex=extCaixa(L,txt)||extNu(L,txt); if(ex)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,extrato:ex};
   const r=/PREVIS.O DE OR.AMENTO|COMPOSI..O DA ARRECADA/i.test(txt)?condominio(its,W,txt,L):/SANEPAR/i.test(txt)&&/FAIXAS DE CONSUMO|ESGOTO/i.test(txt)?agua(txt):/ULTRAGAZ|GLP GRANEL|Consumo de G.s/i.test(txt)?gas(txt):/kWh/i.test(txt)?energia(txt,L):outra(txt);
   const k=codigo(txt),c=r.c;
