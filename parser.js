@@ -196,6 +196,11 @@ function contracheque(L){
     if(!r.length||!b.some(t=>(t.match(/\d[\d.]*,\d{2}/g)||[]).some(y=>Math.abs(num(y)-s)<.006)))bate=false; rows.push(...r) }
   return n&&rows.length?{k:'Contracheque',rows,bate}:null }
 /* planilha de evolução do contrato de empréstimo da Caixa */
+/* consulta de contratos de fundação de previdência: 0,80% ao mês mais correção, que sai da comparação da parcela de hoje com a original */
+function empFund(txt){ if(!/Tipo Contrato:/i.test(txt)||!/Percentual Juros/i.test(txt))return null; const t=txt.replace(/\s+/g,' '), a=(r,re)=>{const m=t.match(new RegExp(r+':? ?'+re,'i'));return m}, D='(\\d\\d)/(\\d\\d)/(20\\d\\d)', dt=m=>m?iso(m[1],m[2],m[3]):null, n=r=>{const m=a(r,VAL);return m?num(m[1]):null}, k=r=>{const m=a(r,'(\\d+)');return m?+m[1]:null};
+  const nu=k('Detalhes do Contrato')??k('Contrato'), prz=k('N.mero total de parcelas'), pg=k('N.mero de parcelas pagas'), pri=dt(a('Data primeiro Desconto',D)), ji=t.match(/Percentual Juros:? ?(\d+,\d+) ?%/i), sm=t.match(new RegExp('Valor Devedor em '+D+':? ?'+VAL,'i')), tx=n('Valor Taxa Tx.Adm/Risc Parcela')||0, ap=n('Valor Aproximado Parcela com Tx.Adm/Risc'), val=n('Valor Total'), lib=n('Valor Cr.dito'); if(!prz||pg==null||!pri||!ji||!sm||!ap)return {erro:true};
+  const i=parseFloat(ji[1].replace(',','.')), v=r2(ap-tx), q=prz-pg, o=val?val*(i/100)/(1-Math.pow(1+i/100,-prz)):0, cm=o&&pg>=12?Math.round((Math.pow(v/o,12/pg)-1)*1000)/10:0, pt=pri.split('-').map(Number), M=pt[0]*12+pt[1]-1+pg, y=Math.floor(M/12), u=new Date(Date.UTC(y,M%12+1,0)).getUTCDate();
+  return {ct:{num:String(nu??''),ini:dt(a('Data Cr.dito',D)),val,lib,prz,pri,tx,saldo:num(sm[4]),em:iso(sm[1],sm[2],sm[3])},i,v,q,prox:q?iso(String(Math.min(pt[2],u)).padStart(2,'0'),String(M%12+1).padStart(2,'0'),y):null,ok:q>=0,nome:'Empréstimo da fundação',...(cm>.5&&cm<50?{cm}:{})} }
 function emprestimo(txt){ if(!/Planilha de Evolu..o do Contrato/i.test(txt))return null; const D='(\\d\\d)/(\\d\\d)/(20\\d\\d)', dt=m=>m?iso(m[1],m[2],m[3]):null, t=txt.replace(/\s+/g,' '), a=(re)=>t.match(re);
   const nu=a(/(\d{2}\.\d{4}\.\d{3}\.\d{7}-\d\d)/), em=a(new RegExp('Posi..o da d.vida em '+D,'i')), dc=a(new RegExp('Vencimento do contrato '+D,'i')), vs=a(new RegExp('\\(valor l.quido\\) R\\$ '+VAL+' R\\$ '+VAL+' R\\$ '+VAL+' R\\$ '+VAL,'i')), pz=a(/Prazo de Amortiza..o (\d+) parcelas/i), tx=a(/(\d+,\d+)% a\.m\.? (\d+,\d+)% a\.a\.? (\d+,\d+)% (\d+,\d+)%/i), sd=a(new RegExp('Saldo devedor: R\\$ '+VAL,'i')), pc=v=>parseFloat(v.replace(',','.'));
   const P=[...txt.matchAll(new RegExp('^(\\d{1,3}) Parcela (\\S+) '+D,'gm'))].map(m=>({n:+m[1],s:m[2],d:iso(m[3],m[4],m[5])})), F=P.filter(p=>/^(A|Venc|Em|Atra)/i.test(p.s)&&!/^Antec/i.test(p.s)); if(!em||!vs||!tx||!P.length)return {erro:true};
@@ -203,7 +208,7 @@ function emprestimo(txt){ if(!/Planilha de Evolu..o do Contrato/i.test(txt))retu
 function ler(its,W){
   const L=linhas(its),txt=L.map(l=>l.t).join('\n'), fa=fatura(txt); if(fa)return {conta:{tipo:'outra',nome:'',ref:fa.ref,venc:fa.venc},avisos:[],prova:false,texto:txt,fatura:fa};
   const lc=cartaoCaixa(txt)||contracheque(L); if(lc)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,lanc:lc};
-  const em=emprestimo(txt); if(em)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,emp:em};
+  const em=emprestimo(txt)||empFund(txt); if(em)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,emp:em};
   const ex=extCaixa(L,txt)||extNu(L,txt); if(ex)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,extrato:ex};
   const r=/PREVIS.O DE OR.AMENTO|COMPOSI..O DA ARRECADA/i.test(txt)?condominio(its,W,txt,L):/SANEPAR/i.test(txt)&&/FAIXAS DE CONSUMO|ESGOTO/i.test(txt)?agua(txt):/ULTRAGAZ|GLP GRANEL|Consumo de G.s/i.test(txt)?gas(txt):/kWh/i.test(txt)?energia(txt,L):outra(txt);
   const k=codigo(txt),c=r.c;
