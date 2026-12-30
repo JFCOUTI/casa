@@ -23,7 +23,7 @@ const porMesIt=(i,R)=>i.per===0?0:i.per===12?r2(valIt(i,R)/12):i.ate&&i.ate<hoje
 /* uma linha de despesa e uma de receita no DRE para cada aba criada */
 function montaDL(){ for(let i=DL.length-1;i>=0;i--)if(DL[i][0].startsWith('o:')){delete DN[DL[i][0]];DL.splice(i,1)} for(const a of abasO()){ DL.splice(DL.findIndex(l=>l[0]==='ir'),0,[chO(a)+'+',a.nome+', receitas','r']); DL.splice(DL.findIndex(l=>l[0]==='outf'),0,[chO(a),a.nome,'x']); DN[chO(a)]=a.nome; DN[chO(a)+'+']=a.nome+', receitas' } }
 /* muda uma escolha do orçamento e leva a diferença para os meses do previsto fixado que ainda vêm */
-function refaz(fn){ const h=hojeMes(), fx=Object.keys(mem.orc||{}).filter(m=>m>=h), an=[...new Set(fx.map(m=>m.slice(0,4)))]; if(!fx.length){fn();montaDL();return} const P=partidas(), calc=()=>Object.assign({},...an.map(a=>preve(a,P))), A=calc(); fn(); montaDL(); const B=calc();
+function refaz(fn){ const h=hojeMes(), fx=Object.keys(mem.orc||{}).filter(m=>m>=h), an=[...new Set(fx.map(m=>m.slice(0,4)))]; if(!fx.length){fn();montaDL();return} const calc=()=>{const P=partidas();return Object.assign({},...an.map(a=>preve(a,P)))}, A=calc(); fn(); montaDL(); const B=calc();
   for(const m of fx)for(const k of new Set([...Object.keys(A[m]),...Object.keys(B[m])])){const v=B[m][k]||0; if((A[m][k]||0)!==v){if(v||k==='remed')mem.orc[m][k]=v;else delete mem.orc[m][k]}} mem.medO=metaMeds() }
 /* previsto fixado antes de os remédios terem linha própria */
 function separaMeds(){ montaDL(); const n=mem.nec||{}; for(const c in n)if(c.startsWith('i:saude|')&&FARMA.test(c.slice(8))){n['i:remed|'+c.slice(8)]??=n[c];delete n[c]}
