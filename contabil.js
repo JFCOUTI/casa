@@ -16,11 +16,13 @@ const p4=t=>semA(t).replace(/[^a-z0-9]/g,'').slice(0,4), abertos=k=>lanc().filte
 function guardaLanc(rows){ const antes=lanc().slice(); const pdf=x=>x.f&&!x.soma&&!x.ab, dt=new Set(rows.filter(pdf).map(x=>x.k+x.f)), ja=new Set(lanc().filter(pdf).map(x=>x.k+x.f)), at=k=>[...dt].filter(z=>z.startsWith(k+'20')).map(z=>z.slice(k.length)).sort().at(-1)||''; mem.lanc=lanc().filter(x=>!(x.soma&&dt.has(x.k+x.f)||x.ab&&!x.man&&x.f<=at(x.k)));
   /* da fatura aberta para a fechada, a classificação escolhida acompanha a compra */ rows.forEach(x=>{ if(!x.f||x.ab||x.cat)return; const a=antes.find(y=>y.ab&&y.lin&&y.k===x.k&&y.d===x.d&&Math.abs(y.v-x.v)<.005&&p4(y.t)===p4(x.t)); if(a){x.cat=a.cat;x.lin=a.lin} });
   rows.forEach(x=>{ if(!x.f||x.quem||!/ \d\d DE \d\d\b/.test(x.t))return; const a=lanc().find(y=>y.k===x.k&&dBco(y)===x.d&&y.f<x.f&&Math.abs(y.v-x.v)<.05&&p4(y.tb||y.t)===p4(x.t)&&(y.quem||y.cat)); if(a){if(a.quem)x.quem=a.quem; if(a.cat&&!x.cat){x.cat=a.cat;if(a.lin)x.lin=a.lin}} });
-  const ch=x=>[x.k,dBco(x),x.tb||x.t,x.v.toFixed(2),x.f||''].join('|'), q=new Map(), so=[], us=new Set(); lanc().forEach(x=>{const k=ch(x);q.get(k)?.push(x)??q.set(k,[x])}); let n=0;
+  const ch=x=>[x.k,dBco(x),x.tb||x.t,x.v.toFixed(2),x.f||''].join('|'), q=new Map(), so=[], nv=[], us=new Set(); lanc().forEach(x=>{const k=ch(x);q.get(k)?.push(x)??q.set(k,[x])}); let n=0;
   for(const x of rows){ if((x.f?foraAno(x.f):x.d<ANO_INICIAL)||(x.soma||x.ab)&&(ja.has(x.k+x.f)||dt.has(x.k+x.f)))continue; const a=q.get(ch(x))?.shift(); if(a){us.add(a);if(x.quem&&!a.quem)a.quem=x.quem;if(x.cat&&!a.cat){a.cat=x.cat;if(x.lin)a.lin=x.lin}} else so.push(x) }
   /* a compra digitada fica como está e passa para a fatura fechada; a que não veio nela espera a próxima */
   const C=casaLanc(so.filter(x=>x.f&&!x.ab&&!x.soma),lanc().filter(x=>x.man&&!us.has(x)));
-  for(const x of so){ const a=C.get(x); if(a){mudaV(a,x.v); a.f=x.f; if(x.t!==a.t)a.tb=x.t; if(dBco(x)!==a.d)a.db=dBco(x); delete a.ab; delete a.man} else {lanc().push({...x});n++} }
+  for(const x of so){ const a=C.get(x); if(a){mudaV(a,x.v); a.f=x.f; if(x.t!==a.t)a.tb=x.t; if(dBco(x)!==a.d)a.db=dBco(x); delete a.ab; delete a.man} else {const y={...x};lanc().push(y);nv.push(y);n++} }
+  /* a categoria escolhida acompanha a compra: da fatura aberta para a fechada e de uma parcela para a outra */
+  const L=mem.mf?.l; if(L)nv.forEach(x=>{const c=chDe(x); if(!x.f||L[c])return; const q=parcD(x)?.k, y=antes.find(y=>y.k===x.k&&Math.abs(y.v-x.v)<.05&&(dBco(y)===x.d&&p4(y.tb||y.t)===p4(x.t)||q&&parcD(y)?.k===q)&&L[chDe(y)]); if(y)L[c]=L[chDe(y)]});
   lanc().forEach(x=>{const u=x.man&&at(x.k); if(u&&x.f<=u)x.f=mesMenos(u.slice(0,7),-1)+'-'+VENCE[x.k]}); return n }
 const pessoas=()=>[...new Set([...cobs().map(c=>c.p),...lanc().map(x=>x.quem).filter(Boolean)])], nomeP=p=>mem.apel?.[p]||p.split(' ')[0];
 const pessoaDe=q=>{const s=semA(q); return s?pessoas().find(p=>s.startsWith(semA(nomeP(p)))):null};

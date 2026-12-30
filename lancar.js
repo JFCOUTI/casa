@@ -10,7 +10,7 @@ function casaMan(novas,mans,ok){ const M=new Map(), us=new Set(), c=[]; novas.fo
 const casaExt=(novas,mans)=>casaMan(novas,mans,(x,m)=>{const n=nD(dBco(x))-nD(m.d); return m.k===x.k&&igV(m.v,x.v)&&n>=0&&n<=LMAX?n:null});
 const casaLanc=(novas,mans)=>casaMan(novas,mans,(x,m)=>{const n=Math.abs(nD(dBco(x))-nD(m.d)), p=parN(m.t); return m.k===x.k&&!x.quem&&p===parN(x.t)&&Math.abs(m.v-x.v)<(p?.05:.005)&&n<=LMAX?n:null});
 /* a categoria escolhida para um lançamento é guardada por data, nome e valor: acompanha a parcela que muda centavos */
-const r1M=d=>d<ANO_INICIAL+'-01-01'?ANO_INICIAL+'-01-01':d, chDe=x=>CARTOES.includes(x.k)?[r1M(x.d),x.t,x.v.toFixed(2)].join('|'):[x.d,nomeQ(x.q)||histB(x.t),Math.abs(x.v).toFixed(2)].join('|');
+const r1M=d=>d<ANO_INICIAL+'-01-01'?ANO_INICIAL+'-01-01':d, chDe=x=>CARTOES.includes(x.k)?[r1M(x.d),x.t,Math.abs(x.v).toFixed(2)].join('|'):[x.d,nomeQ(x.q)||histB(x.t),Math.abs(x.v).toFixed(2)].join('|');
 function mudaV(x,v){ if(igV(x.v,v))return; const L=mem.mf?.l, a=chDe(x); x.v=v; if(L?.[a]){L[chDe(x)]=L[a];delete L[a]} }
 const faturaMan=(d,k)=>{const f=faturaDe(d,k), u=fechadaM(k); return u&&f.slice(0,7)<=u?mesMenos(u,-1)+'-'+VENCE[k]:f};
 const lnMeios=()=>[['Débito em conta: Pix, boleto ou cartão de débito',['Caixa','Nubank',...new Set(ext().map(m=>m.k))].filter((k,i,a)=>k!==CART&&a.indexOf(k)===i)],['Cartão de crédito',CARTOES],['Dinheiro',[CART]]];
