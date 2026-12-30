@@ -93,7 +93,7 @@ function vCon(){
   const cl=['Caixa','Nubank','Poupança',...CARTOES].filter((c,i,a)=>a.indexOf(c)===i), op=[...new Set([...cs,...cl,...Object.entries(CAT).filter(([,c])=>c[1]!=='n').map(([,c])=>(c[1]==='e'?'Receita: ':'Despesa: ')+c[0])])].sort((a,b)=>a.localeCompare(b,'pt'));
   const neg=J.L.find(x=>x.cx<0), semP=!cs.includes('Poupança')||mem.ini?.['Poupança']!=null;
   return `<div class="grid"><div class="card wide kpis">${kpi('Contas hoje',brl(soma(bancos,sN)),bancos.map(b=>`${b} ${brl(sN(b))}`).join(' · '),'hero')}${kpi('Falta pagar nos cartões',dev?brl(dev):'Zerados',fs.map(([k,f])=>`${k} ${zt(soma(f.l,x=>x.ab?0:x.falta))}`).join(' · ')+(abr?` · fatura aberta ${brl(abr)}`:''))}${kpi('A receber',brl(soma(ps.filter(c=>c!==REP),c=>Math.max(0,sN(c)))),'reembolsos')}${kpi('Em '+mesTxt(J.L.at(-1).m),bm(r2(J.L.at(-1).cx+J.L.at(-1).nu)),'saldo projetado das contas')}</div>
-  ${vDre(P)}
+  ${vDre(P,J)}
   ${cardR('k-proj','Saldo projetado, 6 meses',bm(J.L.at(-1).cx),'Parte do saldo de hoje e soma só o que já se conhece, mais as médias. O Nubank recebe da Caixa o que precisa para pagar o que sai dele.',`${neg?`<p class="flag" style="white-space:normal">Neste ritmo a Caixa fica negativa em ${mesTxt(neg.m)}: ${bm(neg.cx)}.</p>`:''}${graf({modo:'linha',desc:'Saldo projetado da Caixa no fim de cada mês',rot:J.L.map(x=>MES[+x.m.slice(5)-1]),mL:74,series:[{nome:'Caixa',cor:'var(--c1)',d:J.L.map(x=>x.cx)}],fmt:brl,eixo:v=>brl(v,0)})}
   ${tb4(J.L.map(x=>({m:x.m,ini:x.ci,e:x.ce,x:x.co,f:x.cx})),0)}
   <details class="fmes" data-kd="nub" ${conAb.has('nub')?'open':''}><summary><span>Conta Nubank</span><b>${brl(J.L.at(-1).nu)}</b></summary>${tb4(J.L.map(x=>({m:x.m,ini:x.ni,e:x.ne,x:x.ns,f:x.nu})),0)}</details>
