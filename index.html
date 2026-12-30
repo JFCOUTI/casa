@@ -49,6 +49,7 @@ nav button[aria-selected=true]{color:var(--ink);font-weight:600;border-color:var
 .ch .hit{fill:transparent}.ch .hit:hover,.ch .hit:focus{fill:var(--ink);fill-opacity:.05;outline:none}
 .tip{position:absolute;z-index:3;pointer-events:none;background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:8px 10px;font-size:calc(13px*var(--f));box-shadow:0 4px 14px rgba(0,0,0,.14);min-width:150px;max-width:260px}
 .tip .tac{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}.tip div{display:flex;justify-content:space-between;gap:14px}.tip b{font-weight:600}
+dialog{border:1px solid var(--line);border-radius:14px;padding:20px;max-width:min(460px,92vw);background:var(--card);color:var(--ink)}dialog::backdrop{background:rgba(0,0,0,.45)}dialog .acts{flex-direction:column;align-items:stretch;margin-top:14px}dialog .acts button{width:100%}
 .tw{overflow-x:auto;margin-top:10px}
 table{width:100%;border-collapse:collapse;font-size:calc(13.5px*var(--f));font-variant-numeric:tabular-nums}
 th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
@@ -173,6 +174,7 @@ pre{white-space:pre-wrap;font-size:calc(12px*var(--f));max-height:240px;overflow
   <button data-ma="arq-tudo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/></svg>Arquivos</button>
 </div>
 <button id="b-mais" aria-label="Importar" aria-expanded="false" aria-controls="m-mais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<dialog id="dlg" aria-labelledby="dlg-t"></dialog>
 <script src="parser.js"></script>
 <script src="contabil.js"></script>
 <script src="dre.js"></script>
@@ -183,6 +185,7 @@ pre{white-space:pre-wrap;font-size:calc(12px*var(--f));max-height:240px;overflow
 <script src="carro.js"></script>
 <script src="reserva.js"></script>
 <script src="dividas.js"></script>
+<script src="copias.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -27,7 +27,7 @@ function refaz(fn){ const h=hojeMes(), fx=Object.keys(mem.orc||{}).filter(m=>m>=
   for(const m of fx)for(const k of new Set([...Object.keys(A[m]),...Object.keys(B[m])])){const v=B[m][k]||0; if((A[m][k]||0)!==v){if(v||k==='remed')mem.orc[m][k]=v;else delete mem.orc[m][k]}} mem.medO=metaMeds() }
 /* previsto fixado antes de os remédios terem linha própria */
 function separaMeds(){ montaDL(); const n=mem.nec||{}; for(const c in n)if(c.startsWith('i:saude|')&&FARMA.test(c.slice(8))){n['i:remed|'+c.slice(8)]??=n[c];delete n[c]}
-  const fx=Object.keys(mem.orc||{}).filter(m=>m>=hojeMes()&&mem.orc[m].remed==null); if(!fx.length||!ext().length&&!lanc().length)return; const P=partidas(), O={}, d=new Set(Object.keys(n).filter(c=>n[c]==='d').map(c=>c.slice(2).split('|')[0]));
+  const fx=Object.keys(mem.orc||{}).filter(m=>m>=hojeMes()&&mem.orc[m].remed==null); if(!fx.length||!ext().length&&!lanc().length){if(Object.keys(mem.orc||{}).some(m=>m>=hojeMes()&&mem.orc[m].remed!=null))mem.medO??=metaMeds();return} const P=partidas(), O={}, d=new Set(Object.keys(n).filter(c=>n[c]==='d').map(c=>c.slice(2).split('|')[0]));
   for(const m of fx){const o=(O[m.slice(0,4)]??=preve(m.slice(0,4),P))[m]||{}; mem.orc[m].remed=o.remed||0; for(const k of ['saude',...d])if(o[k])mem.orc[m][k]=o[k];else if(DN[k]&&k!=='remed')delete mem.orc[m][k]} mem.medO=metaMeds() }
 /* preço, dose ou medicamento novo: ajusta os remédios do previsto fixado */
 function syncMeds(){ if(mem.medO==null)return; const v=metaMeds(); if(v===mem.medO)return; const ab=abatMeds(), d=r2(Math.max(0,v-ab)-Math.max(0,mem.medO-ab)); mem.medO=v; if(modoMeds()!=='aba'||foraO('remed'))return; for(const m in mem.orc||{})if(m>=hojeMes())mem.orc[m].remed=Math.max(0,r2((mem.orc[m].remed||0)+d)) }
