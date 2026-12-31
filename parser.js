@@ -165,6 +165,19 @@ function extCaixa(L,txt){
   for(let i=1;i<a.length;i++){ if(!ruim(i))continue; if(a[i].v==null||a[i-1].s==null){falhas++;continue} const n=r2(a[i-1].s+a[i].v), v=r2(a[i].s-a[i-1].s), y=a[i+1]; if(y&&y.v!=null&&y.s!=null&&Math.abs(n+y.v-y.s)<.009){a[i].s=n;continue} if(!a[i].dia&&(perto(v,a[i].v)||v===-a[i].v)){a[i].v=v;continue} falhas++; if(a[i].dia)a[i].s=a[i].s??n }
   return {k:'Caixa',titular:tit?tit[1].trim():null,falhas,saldo:true,rows:a.filter(x=>x.v&&!x.dia).map(({s,din,dia,...x})=>x)} }
 const quemPix=s=>{const m=s.match(/pelo Pix\s*-?\s*(.+?)\s*-\s*(?:•|\d|-|$)/)||s.match(/pelo Pix\s*-?\s*([^•-]+)/); return m?m[1].trim():null}, histPix=s=>/pelo Pix/.test(s)?s.match(/^.*?pelo Pix/)[0]:s.replace(/\s+-\s+.*$/,'').trim();
+/* conta global da AstroPay, em reais. As datas vêm como mês/dia. Cada compra é paga com saldo em outra moeda, trocado na hora:
+   entra uma "compensação" e sai a compra, por isso o saldo em reais fica zerado */
+function extAstro(L,txt){ if(!/astropay|Astro Institui..o de Pagamento/i.test(txt)||!/Hist.rico de transa/i.test(txt))return null; const K='Conta Global AstroPay', mo=txt.match(/\b([A-Z]{3}) Declara..o/)?.[1]||'', M=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const pe=txt.match(/(\d{1,2}) ([a-zç]+)\.? (20\d\d)\s*[-–]\s*(\d{1,2}) ([a-zç]+)\.? (20\d\d)/i), it=txt.match(/Titular da conta\s*\n\s*(.+)/i); if(mo!=='BRL')return {k:K,moeda:mo||'?',rows:[],falhas:0}; if(!pe)return {k:K,rows:[],falhas:1};
+  const mi=M.indexOf(pe[2].slice(0,3).toLowerCase())+1, mf=M.indexOf(pe[5].slice(0,3).toLowerCase())+1, a1=+pe[3], z=n=>String(n).padStart(2,'0'), ini=a1+'-'+z(mi)+'-'+z(pe[1]), fim=pe[6]+'-'+z(mf)+'-'+z(pe[4]), V='(-?\\d{1,3}(?:\\.\\d{3})*,\\d{2})', re=new RegExp('^(\\d\\d)\\/(\\d\\d) (.+?) '+V+' '+V+'$'), nv=s=>(s[0]==='-'?-1:1)*num(s.replace('-',''));
+  const val=(m,d)=>{for(const a of [a1,+pe[6]]){const x=a+'-'+m+'-'+d; if(x>=ini&&x<=fim)return x} return null}; let sl=null, falhas=0; const rows=[];
+  for(const l of L){ const t=l.t.replace(/\s+/g,' ').trim(), m=t.match(re); if(!m){if(/^\d\d\/\d\d /.test(t))falhas++;continue} const s=nv(m[5]); if(/^Saldo (Inicial|Final)$/i.test(m[3])){ if(sl!=null&&Math.abs(s-sl)>.004)falhas++; sl=s; continue }
+    const d=val(m[1],m[2])||val(m[2],m[1]); let v=nv(m[4]); if(!d){falhas++;continue}
+    const cp=/INTERNAL_COMPENSATION/i.test(m[3]), cb=m[3].match(/^C.mbio de moeda (\S+) \S+ (\S+)/i), dv=sl==null?v:r2(s-sl);
+    /* o extrato esconde frações de centavo na troca: vale a diferença entre os saldos */ if(Math.abs(dv-v)>.004){ if(Math.abs(dv-v)<.015&&(cp||cb))v=dv;else falhas++ } sl=s; if(!v)continue;
+    if(cp||cb){rows.push({k:K,d,t:cp?'Saldo em outra moeda usado na compra':`Câmbio de ${cb[1]} para ${cb[2]}`,q:'Outras moedas',v});continue}
+    const tp=m[3].match(/^(.+?) (Transfer.ncia Pix|Pagamento de conta)$/i); rows.push({k:K,d,t:tp?tp[2]:'Compra no cartão',q:(tp?tp[1]:m[3].replace(/^[\w.]+ ?\* ?/,'')).trim(),v}) }
+  return {k:K,titular:it?it[1].trim():null,falhas,saldo:true,rows,per:ini.slice(0,7)} }
 function extNu(L,txt){
   if(!/Movimenta..es/i.test(txt)||!/Total de entradas/i.test(txt))return null; const o=[]; let on=false,d=null,sg=0,cur=null,tot={},pula=false; const tit=L.find(l=>/^[A-ZÀ-Ú][\wÀ-ú]+( [\wÀ-ú]+){1,8}$/.test(l.t)&&!/Total|Saldo|Extrato/i.test(l.t));
   for(const l of L){ const t=l.t; if(/^Tem alguma d.vida|^O saldo l.quido|^Nu Financeira/.test(t)){pula=true;continue} if(/VALORES EM R\$/.test(t)){pula=false;continue} if(/^Movimenta/.test(t)){on=true;continue} if(!on||pula)continue;
@@ -220,7 +233,7 @@ function ler(its,W){
   const L=linhas(its),txt=L.map(l=>l.t).join('\n'), vx=valeExt(L,txt); if(vx)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,vale:vx}; const fa=fatura(txt); if(fa)return {conta:{tipo:'outra',nome:'',ref:fa.ref,venc:fa.venc},avisos:[],prova:false,texto:txt,fatura:fa};
   const lc=cartaoCaixa(txt)||contracheque(L); if(lc)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,lanc:lc};
   const em=emprestimo(txt)||empHist(txt)||empFund(txt); if(em)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,emp:em};
-  const ex=extCaixa(L,txt)||extNu(L,txt); if(ex)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,extrato:ex};
+  const ex=extAstro(L,txt)||extCaixa(L,txt)||extNu(L,txt); if(ex)return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,extrato:ex};
   const nf=nota(L.map(l=>l.t)); if(nf&&(nf.sv&&!/PREVIS.O DE OR.AMENTO|COMPOSI..O DA ARRECADA|CONDOM.NIO|GLP GRANEL|kWh/i.test(txt)||nf.ch&&!/kWh|CONDOM.NIO/i.test(txt)||!/PREVIS.O DE OR.AMENTO|COMPOSI..O DA ARRECADA|SANEPAR|ULTRAGAZ|GLP GRANEL|Consumo de G.s|kWh/i.test(txt)))return {conta:{tipo:'outra',nome:''},avisos:[],prova:false,texto:txt,nota:nf};
   const r=/PREVIS.O DE OR.AMENTO|COMPOSI..O DA ARRECADA/i.test(txt)?condominio(its,W,txt,L):/SANEPAR/i.test(txt)&&/FAIXAS DE CONSUMO|ESGOTO/i.test(txt)?agua(txt):/ULTRAGAZ|GLP GRANEL|Consumo de G.s/i.test(txt)?gas(txt):/kWh/i.test(txt)?energia(txt,L):outra(txt);
   const k=codigo(txt),c=r.c;
