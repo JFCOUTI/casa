@@ -2,7 +2,7 @@
    Palavras juntas: todas têm que aparecer. "ou" entre duas: serve qualquer uma. -palavra tira. "frase exata".
    Valor: 129,90 · >500 · <50 · 100..200. Data: 23/12 · 12/2026 · dezembro · 2026. cat:pets e conta:nubank procuram só ali. */
 let buQ='', buI=null, buV=null, buF={on:'',de:'',ate:'',tp:'',or:'rec'}, buN=40, buLote=false, buR=[];
-const BUG={lan:'Lançamentos',casa:'Contas da casa',fut:'Por vir',cad:'Assinaturas, remédios e dívidas',nota:'Notas fiscais',cob:'A cobrar',viag:'Viagens',cont:'Contatos'};
+const BUG={lan:'Lançamentos',casa:'Contas da casa',fut:'Por vir',cad:'Assinaturas, remédios e dívidas',nota:'Notas fiscais',vale:'Compras com o vale',cob:'A cobrar',viag:'Viagens',cont:'Contatos'};
 const buT=s=>semA(s).replace(/\s+/g,' ').trim(), buS=s=>s.replace(/[^a-z0-9]/g,''), buW=s=>s.split(/[^a-z0-9]+/).filter(Boolean);
 const buL=['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 function buIdx(){ if(buI)return buI; const I=[], P=partidas(), as=valSubs(), B=itensB(), de=mfOn()&&mfUso(), dv=rtMapa(), h=sD(hojeN());
@@ -16,6 +16,7 @@ function buIdx(){ if(buI)return buI; const I=[], P=partidas(), as=valSubs(), B=i
   meds().forEach((m,i)=>põe('cad',{t:nomeM(m),tp:'d',v:r2(custo(m)||0),s:['remédio, por mês',m.para,m.manip?'manipulado':'',m.conv?'convênio':'',m.mf&&mfNome(m.mf)].filter(Boolean).join(' · '),xt:[m.obs,m.pago?.f,...(m.precos||[]).map(p=>p.f)].filter(Boolean).join(' '),cat:m.mf?mfNome(m.mf):'',ir:['meds','#med-'+i]}));
   divs().filter(d=>!d.s).forEach(d=>{const x=dvSit(d); põe('cad',{t:d.n,tp:'d',v:x?.v||0,s:`dívida${x?.q?`, faltam ${qt(x.q,'parcela')}`:''}`,xt:'emprestimo '+(d.ct?.num||''),ir:['con','[data-rec=k-div]']})});
   notas().forEach((n,i)=>põe('nota',{t:n.n||'Nota sem nome',d:n.d,tp:'d',v:n.v,s:[n.loc,n.h&&'às '+n.h].filter(Boolean).join(' · '),it:n.it,xt:n.it.map(i=>i[0]).join(' '),ir:['notas','',null,i]}));
+  feCompras().forEach(x=>põe('vale',{t:x.q,d:x.d,tp:'d',v:x.v,s:VALES[x.k],xt:'vale mercado',con:VALES[x.k],ir:['merc','']}));
   const q=new Set(lanc().filter(x=>x.quem).map(x=>x.d+'|'+x.v.toFixed(2))); for(const c of cobs())for(const i of c.itens)if(!q.has(i.d+'|'+i.v.toFixed(2)))põe('cob',{t:i.t,d:i.d,tp:'m',v:i.v,s:`cobrança de ${c.p}, ${mesTxt(c.ref)}`,ir:['cob','']});
   viags().forEach(v=>põe('viag',{t:v.n||v.nome||'Viagem',d:v.de,s:`de ${dBR(v.de)} a ${dBR(v.ate)}`,xt:JSON.stringify(v).replace(/[^\p{L}\p{N}]+/gu,' '),ir:['viag','']}));
   for(const [k,c] of Object.entries(mem.contatos||{}))põe('cont',{t:c?.n||k,s:c?.f||'',xt:k,ir:['avi','']});
