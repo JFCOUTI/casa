@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), {num,r2}=Leitor;
-const ANO_INICIAL='2026', VERSAO='91', CHAVE='casa-app-dados';
+const ANO_INICIAL='2026', VERSAO='92', CHAVE='casa-app-dados';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
@@ -723,7 +723,7 @@ async function receber(fs,zona,pasta){ if(lendo)return avisar('Espere terminar a
     if(exs.pdf){if(exs.n)gravarMem(); const t=`${qt(exs.pdf,'extrato')}: ${qt(exs.n,'movimento')} ${exs.n===1?'novo':'novos'} em Conciliação.`; avisar(t); if(exs.pdf===lidos){diz(t);banMes=null;irPara('ban')}}
     if((!nf||nf!==lidos)&&exs.pdf!==lidos&&lan.pdf!==lidos)diz(`${parar?`Leitura parada em ${lidos} de ${fs.length} PDFs`:`${fs.length} ${fs.length>1?'PDFs lidos':'PDF lido'}${pasta?' na pasta':''}`}: ${ok?`${ok} ${pasta?(ok>1?'contas novas':'conta nova'):`${ok>1?'contas':'conta'} para conferir`}. Confira e grave.`:'nenhuma conta nova.'}${!pasta&&falhou?` ${falhou} não ${falhou>1?'abriram':'abriu'}: veja abaixo.`:''}${x.length?` Pulei ${lista(x)}.`:''}${comp?` Completei a data da leitura em ${comp} ${comp>1?'delas':'que já estava lançada'}.`:''}`); if(comp)gravarMem();
     $('#pulados').innerHTML=[['não reconhecidos',pula.nao],['anteriores a '+ANO_INICIAL,pula.ant]].map(([t,l])=>l.length?`<details class="mut sm" style="margin-bottom:12px"><summary>Ver os PDFs ${t}</summary><ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:'').join('') }
-  }finally{ lendo=false; $('#b-parar').hidden=true } if(nts.length){nts.forEach(([n,a])=>novaN(n,'pdf',a)); if(nts.length===lidos)irPara('notas'); avisar(`${qt(nts.length,'nota')} para conferir na aba Notas.`)} }
+  }finally{ lendo=false; $('#b-parar').hidden=true } if(nts.length){nts.forEach(([n,a])=>novaN(n,'pdf',a)); nlLiga(); if(nts.length===lidos)irPara('notas'); avisar(`${qt(nts.length,'nota')} para conferir na aba Notas.`)} }
 /* pasta: pelo botão, onde o navegador permite, ou arrastada no computador */
 const TEM_PASTA='webkitdirectory' in document.createElement('input'); $('#b-pasta').hidden=!TEM_PASTA;
 $('#b-pasta').onclick=()=>{zonaSel=null;$('#arq-pasta').click()}; $('#arq-pasta').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)receber(f,zonaSel,true)};
