@@ -20,12 +20,12 @@ const mesmaC=x=>{const q=parcD(x); return q?lanc().filter(y=>cartR(y)&&!y.quem&&
 /* a parcela já cadastrada na aba Assinaturas não entra de novo */
 const naSubs=x=>{const t=semA(x.t).replace(/[^a-z0-9]/g,''); return subs().some(s=>s.parc&&viva(s)&&semA(s.nome).split(/[^a-z0-9]+/).some(w=>w.length>4&&t.includes(w)))};
 /* compras já feitas no cartão que pesam depois deste mês: o que está em fatura a vencer e as parcelas que ainda não vieram */
-function futCart(P,ms){ const I=[], tem=new Set(ms), as=valSubs(), B=itensB(), cx=cxOn(), O=cx?pagoEm(P):null, U=new Map();
+function futCart(P,ms){ const I=[], dv=rtMapa(), põe=(k,v,m,p)=>dv(p,k,v).forEach(x=>I.push({k:x.k,v:x.v,m,p:x.p})), tem=new Set(ms), as=valSubs(), B=itensB(), cx=cxOn(), O=cx?pagoEm(P):null, U=new Map();
   for(const p of P){ const x=p.c; if(!x||x.quem)continue; const r=linhaD(p,as,B); if(!r)continue;
-    if(cx)(O.get(x)||[]).filter(y=>y.fut&&tem.has(y.m)).forEach(y=>I.push({k:r[0],v:r2(r[1]*y.v/x.v),m:y.m,p}));
-    else if(tem.has(p.m))I.push({k:r[0],v:r[1],m:p.m,p});
+    if(cx)(O.get(x)||[]).filter(y=>y.fut&&tem.has(y.m)).forEach(y=>põe(r[0],r2(r[1]*y.v/x.v),y.m,p));
+    else if(tem.has(p.m))põe(r[0],r[1],p.m,p);
     const z=parcD(x); if(z&&x.v>0&&!(as(p)?.parc)&&!naSubs(x)){const l=U.get(z.k)??U.set(z.k,[]).get(z.k), a=l.find(a=>Math.abs(a.p.v-p.v)<.05); if(!a)l.push({p,n:z.n,N:z.N,k:r[0]}); else if(z.n>a.n)Object.assign(a,{p,n:z.n,k:r[0]})} }
-  for(const l of U.values())for(const {p,n,N,k} of l)for(let i=n+1;i<=N;i++){ const x=p.c, m=mesMenos(cx?(x.f||x.d).slice(0,7):p.m,n-i); if(tem.has(m))I.push({k,v:p.v,m,p:{...p,r:null,fu:{id:'c'+chDe(x),x,src:p,tp:`parcela ${i} de ${N} no cartão`}}}) }
+  for(const l of U.values())for(const {p,n,N,k} of l)for(let i=n+1;i<=N;i++){ const x=p.c, m=mesMenos(cx?(x.f||x.d).slice(0,7):p.m,n-i); if(tem.has(m))põe(k,p.v,m,{...p,r:null,fu:{id:'c'+chDe(x),x,src:p,tp:`parcela ${i} de ${N} no cartão`}}) }
   return I }
 const proxMs=()=>Array.from({length:12},(_,i)=>mesMenos(hojeMes(),-1-i));
 /* a cobrança que chegou é de qual assinatura ou parcela? */
