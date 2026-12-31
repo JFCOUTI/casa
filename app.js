@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), {num,r2}=Leitor;
-const ANO_INICIAL='2026', VERSAO='78', CHAVE='casa-app-dados';
+const ANO_INICIAL='2026', VERSAO='79', CHAVE='casa-app-dados';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
@@ -680,6 +680,7 @@ let pPdf,pOcr;
 const pdfjs=()=>pPdf??=(async()=>{ globalThis.pdfjsWorker=await import(await urlJs('z-pdfw')); return import(await urlJs('z-pdf')) })().catch(e=>{pPdf=null;throw e});
 const ocr=()=>pOcr??=(async()=>{ const s=document.createElement('script'); s.src=await urlJs('z-tess'); await new Promise((r,j)=>{s.onload=r;s.onerror=j;document.head.append(s)});
   return Tesseract.createWorker([{code:'por',data:await abre('z-por')}],1,{workerPath:URL.createObjectURL(new Blob([await abre('z-core'),'\n;self.TesseractCore=self.TesseractCore||TesseractCore;\n',await abre('z-tessw')],{type:'text/javascript'})),workerBlobURL:false,corePath:'embutido.js',cacheMethod:'none',gzip:false,errorHandler:e=>console.error(e)}) })().catch(e=>{pOcr=null;throw e});
+let pQr; const leQr=()=>pQr??=(async()=>{ const s=document.createElement('script'), [src,w]=await Promise.all([urlJs('z-zx'),abre('z-zxw')]); s.src=src; await new Promise((r,j)=>{s.onload=r;s.onerror=j;document.head.append(s)}); await ZXingWASM.prepareZXingModule({overrides:{wasmBinary:w.buffer},fireImmediately:true}); return d=>ZXingWASM.readBarcodes(d,{tryHarder:true,tryRotate:true,tryDownscale:true,tryDenoise:true,formats:['QRCode'],maxNumberOfSymbols:4}) })().catch(e=>{pQr=null;throw e});
 /* palavras de uma página em imagem, em pontos: k = pixels por ponto */
 async function ocrPag(c,k,dy=0){ const o=await ocr(); await o.setParameters({tessedit_pageseg_mode:'4',user_defined_dpi:String(Math.round(k*72))}); const r=(await o.recognize(c,{},{blocks:true,text:false,hocr:false,tsv:false})).data;
   return (r.words||[]).filter(w=>w.text.trim()&&w.confidence>20).map(w=>({s:w.text.replace(/[|_]/g,'')||' ',x0:w.bbox.x0/k,x1:w.bbox.x1/k,y:((w.baseline.y0+w.baseline.y1)/2)/k+dy})) }
