@@ -35,7 +35,7 @@ function partidas(){
   const P=[], põe=(d,t,deb,cred,v,m,r,lin,c)=>{v=r2(v); if(v<0)[deb,cred,v]=[cred,deb,-v]; if(v)P.push({d,t,deb,cred,v,m:m||d.slice(0,7),...(r?{r}:{}),...(lin?{lin}:{}),...(c?{c}:{})})}, r1=ANO_INICIAL+'-01-01', nc=(c,v)=>CAT[c]?(CAT[c][1]==='e'||c==='pixc'&&v>0?'Receita: ':'Despesa: ')+CAT[c][0]:'A classificar';
   for(const [c,v] of Object.entries(mem.ini||{}))põe(r1,'Saldo inicial',c,PAT,v);
   const {R}=concilia(), nmd=ext().some(m=>m.k===GLN); ext().forEach((m,i)=>{ const c=R[i]?.cat, p=pessoaDe(m.q), s=semA(m.t+' '+(m.q||'')); let o;
-    if(c==='cartao'&&acordoDe(m,s))o=acordoDe(m,s); else if(c==='salario')o=CTR; else if(c==='propria')o=nmd&&(m.k===GLN||/\bnomad\b/.test(s))?GLS:TRANS; else if(c==='poup')o='Poupança'; else if(c==='cart'&&m.k!==CART)o=CART; else if(c==='moeda')o=m.k===GLN?GLS:m.k===GLM?PAT:GLM; else if(c==='pixc')o='Pix pago no cartão de crédito';
+    if(c==='cartao'&&acordoDe(m,s))o=acordoDe(m,s); else if(c==='salario')o=CTR; else if(c==='propria')o=nmd&&(m.k===GLN||/\bnomad\b/.test(s))?GLS:TRANS; else if(c==='poup')o='Poupança'; else if(c==='cart'&&m.k!==CART)o=CART; else if(c==='moeda')o=m.k===GLN?m.d===ANO_INICIAL+'-01-01'?PAT:GLS:m.k===GLM?PAT:GLM; else if(c==='pixc')o='Pix pago no cartão de crédito';
     else if(c==='cartao')o=m.k==='Nubank'?'Cartão Nubank':/caixa/.test(s)?'Visa Caixa':'Despesa: Outros cartões'; else if(c==='emprec')o=m.v>0?EMP:REP; else if(c==='empr'&&/emprestimo/.test(s))o=EMP; else if(c==='devol')o=p?receb(p):nc(c); else o=nc(c);
     põe(m.d,nomeQ(m.q)||histB(m.t),m.k,o,m.v,null,R[i]?.conta?null:m,linE(m,c)) });
   for(const x of lanc()){ if(x.k==='Ajuste'){põe(x.d,x.t,x.deb,x.cred,x.v);continue} const c=catL(x);
