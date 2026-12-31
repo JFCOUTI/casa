@@ -16,7 +16,7 @@ function buIdx(){ if(buI)return buI; const I=[], P=partidas(), as=valSubs(), B=i
   meds().forEach((m,i)=>põe('cad',{t:nomeM(m),tp:'d',v:r2(custo(m)||0),s:['remédio, por mês',m.para,m.manip?'manipulado':'',m.conv?'convênio':'',m.mf&&mfNome(m.mf)].filter(Boolean).join(' · '),xt:[m.obs,m.pago?.f,...(m.precos||[]).map(p=>p.f)].filter(Boolean).join(' '),cat:m.mf?mfNome(m.mf):'',ir:['meds','#med-'+i]}));
   divs().filter(d=>!d.s).forEach(d=>{const x=dvSit(d); põe('cad',{t:d.n,tp:'d',v:x?.v||0,s:`dívida${x?.q?`, faltam ${qt(x.q,'parcela')}`:''}`,xt:'emprestimo '+(d.ct?.num||''),ir:['con','[data-rec=k-div]']})});
   notas().forEach((n,i)=>põe('nota',{t:n.n||'Nota sem nome',d:n.d,tp:'d',v:n.v,s:[n.loc,n.h&&'às '+n.h].filter(Boolean).join(' · '),it:n.it,xt:n.it.map(i=>i[0]).join(' '),ir:['notas','',null,i]}));
-  feCompras().forEach(x=>põe('vale',{t:x.q,d:x.d,tp:'d',v:x.v,s:VALES[x.k],xt:'vale mercado',con:VALES[x.k],ir:['merc','']}));
+  feCompras().forEach(x=>põe('vale',{t:x.q,d:x.d,tp:'d',v:x.v,mf:feMf()(x),s:[VALES[x.k],feMf()(x)&&mfNome(feMf()(x))].filter(Boolean).join(' · '),cat:feMf()(x)?mfNome(feMf()(x)):'',xt:'vale mercado',con:VALES[x.k],ir:['merc','']}));
   const q=new Set(lanc().filter(x=>x.quem).map(x=>x.d+'|'+x.v.toFixed(2))); for(const c of cobs())for(const i of c.itens)if(!q.has(i.d+'|'+i.v.toFixed(2)))põe('cob',{t:i.t,d:i.d,tp:'m',v:i.v,s:`cobrança de ${c.p}, ${mesTxt(c.ref)}`,ir:['cob','']});
   viags().forEach(v=>põe('viag',{t:v.n||v.nome||'Viagem',d:v.de,s:`de ${dBR(v.de)} a ${dBR(v.ate)}`,xt:JSON.stringify(v).replace(/[^\p{L}\p{N}]+/gu,' '),ir:['viag','']}));
   for(const [k,c] of Object.entries(mem.contatos||{}))põe('cont',{t:c?.n||k,s:c?.f||'',xt:k,ir:['avi','']});
