@@ -37,6 +37,7 @@ function partidas(){
   const {R}=concilia(), nmd=ext().some(m=>m.k===GLN); ext().forEach((m,i)=>{ const c=R[i]?.cat, p=pessoaDe(m.q), s=semA(m.t+' '+(m.q||'')); let o;
     if(c==='cartao'&&acordoDe(m,s))o=acordoDe(m,s); else if(c==='salario')o=CTR; else if(c==='propria')o=nmd&&(m.k===GLN||/\bnomad\b/.test(s))?GLS:TRANS; else if(c==='poup')o=lugK(m.k)?.i||'Poupança'; else if(c==='cart'&&m.k!==CART)o=CART; else if(c==='moeda')o=m.k===GLN?m.d===ANO_INICIAL+'-01-01'?PAT:GLS:m.k===GLM?PAT:GLM; else if(c==='pixc')o='Pix pago no cartão de crédito';
     else if(c==='cartao')o=m.k===BRS||/banrisul/.test(s)?/* sem compra lançada no cartão, o pagamento fica como despesa */lanc().some(x=>x.k===CBR&&x.d<=m.d)?CBR:'Despesa: Outros cartões':m.k==='Nubank'?'Cartão Nubank':/caixa/.test(s)?'Visa Caixa':'Despesa: Outros cartões'; else if(c==='emprec')o=m.v>0?EMP:REP; else if(c==='empr'&&/emprestimo/.test(s))o=EMP; else if(c==='devol')o=p?receb(p):nc(c); else o=nc(c);
+    if(o===TRANS&&/criptomoeda/.test(s)&&mem.inv?.[CRI])o=CRI;
     põe(m.d,nomeQ(m.q)||histB(m.t),m.k,o,m.v,null,R[i]?.conta?null:m,linE(m,c)) });
   for(const x of lanc()){ if(x.k==='Ajuste'){if(!brVelho(x))põe(x.d,x.t,x.deb,x.cred,x.v);continue} const c=catL(x);
     if(x.k===CTR)põe(x.d,x.t,CTR,nc(c),x.v); else { /* parcela de compra: conta no mês da parcela, não no da compra */ const n=+x.t.match(/\b(\d\d) DE \d\d\b/)?.[1]||1, m=mesMenos(x.d.slice(0,7),1-n); põe(x.d<r1?r1:x.d,x.t,x.quem?receb(x.quem):nc(c),x.k,x.v,m<r1.slice(0,7)?r1.slice(0,7):m,x.quem?null:x,linL(x),x)} }
