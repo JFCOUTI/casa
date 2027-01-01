@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), {num,r2}=Leitor;
-const ANO_INICIAL='2026', VERSAO='99', CHAVE='casa-app-dados';
+const ANO_INICIAL='2026', VERSAO='100', CHAVE='casa-app-dados';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=(n,d=2)=>n==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const brl=(n,d=2)=>n==null?'–':(n<0?'-':'')+'R$\u00a0'+fx(Math.abs(n),d), pct=(n,d=1)=>(n>0?'+':'')+fx(n*100,d)+'%';
@@ -547,7 +547,7 @@ function concilia(){
     if(m.v<0){const u=subs().find(x=>!x.rec&&igual(x.valor,-m.v)&&x.prox&&semA(x.nome+' '+(x.onde||'')).split(/[^a-z0-9]+/).some(w=>w.length>4&&s.includes(w))); if(u)R[i]={cat:u.parc?'empr':'assin',por:u.nome}} });
   return {R,pagas:us,recUsados:new Set([...ur].map(j=>rs[j]))} }
 /* junta sem repetir: o mesmo dia, valor e banco conta quantas vezes aparece; extrato melhor completa o nome */
-function guardaExt(rows){ const E=ext(); /* Nomad: a mesma hora é a mesma compra, mesmo que o dólar médio mude; o saldo anterior só vale no primeiro extrato */ if(rows.some(x=>x.k===GLN)){const G=E.filter(m=>m.k===GLN), t=new Set(G.map(m=>m.d+m.h+(m.v<0))); rows=rows.filter(x=>x.k!==GLN||(x.h?!t.has(x.d+x.h+(x.v<0)):!G.some(m=>m.h)))} const v=new Map(), ch=m=>[m.k,dBco(m),m.v.toFixed(2)].join('|'); E.forEach(m=>{const k=ch(m);v.get(k)?.push(m)??v.set(k,[m])}); const us=new Set(), so=[]; let n=0;
+function guardaExt(rows){ rows=glTroca(rows); const E=ext(); /* Nomad: a mesma hora é a mesma compra, mesmo que o dólar médio mude; o saldo anterior só vale no primeiro extrato */ if(rows.some(x=>x.k===GLN)){const G=E.filter(m=>m.k===GLN), t=new Set(G.map(m=>m.d+m.h+(m.v<0))); rows=rows.filter(x=>x.k!==GLN||(x.h?!t.has(x.d+x.h+(x.v<0)):!G.some(m=>m.h)))} const v=new Map(), ch=m=>[m.k,dBco(m),m.v.toFixed(2)].join('|'); E.forEach(m=>{const k=ch(m);v.get(k)?.push(m)??v.set(k,[m])}); const us=new Set(), so=[]; let n=0;
   for(const x of rows){ if(x.d.slice(0,4)<ANO_INICIAL)continue; const l=(v.get(ch(x))||[]).filter(m=>!us.has(m)), m=l.find(m=>m.h&&m.h===x.h)||l.find(m=>!m.h||!x.h)||(x.man?null:l[0]); if(m){us.add(m); if(x.q&&!m.q){m.q=x.q;m.t=x.t} if(x.h&&!m.h)m.h=x.h; if(x.cat&&!m.cat){m.cat=x.cat;if(x.lin)m.lin=x.lin} if(m.man&&!x.man)delete m.man} else so.push(x) }
   /* o que foi digitado fica como está; do banco, guarda só a data e a hora */ const C=casaExt(so.filter(x=>!x.man),E.filter(m=>m.man&&!us.has(m)));
   for(const x of so){ const m=C.get(x)||x.man&&E.find(m=>!us.has(m)&&m.db&&m.k===x.k&&m.d===x.d&&igV(m.v,x.v)); if(m){us.add(m); if(!x.man){delete m.man; if(dBco(x)!==m.d)m.db=dBco(x); if(x.h)m.h=x.h}} else {const y={...x};E.push(y);us.add(y);n++} }
