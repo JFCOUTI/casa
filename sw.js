@@ -1,6 +1,6 @@
 /* Ao publicar mudanças, troque o número aqui e em VERSAO, no app.js: é ele que faz os aparelhos baixarem a versão nova. */
-const V = '109', CACHE = 'casa-v' + V, RECEBIDOS = 'casa-recebidos';
-const ARQS = ['./', 'app.js', 'contabil.js', 'astro.js','banrisul.js', 'dre.js', 'orca.js', 'avisos.js', 'zero.js', 'viagem.js', 'carro.js', 'reserva.js', 'dividas.js', 'copias.js', 'categorias.js', 'mapa.js', 'notas.js', 'notaslote.js', 'divide.js', 'carteira.js', 'mercado.js', 'lancar.js', 'futuros.js', 'busca.js', 'extrato.js', 'parser.js', 'tema.js', 'manifest.webmanifest', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/mascara-512.png', 'icones/apple-180.png',
+const V = '110', CACHE = 'casa-v' + V, RECEBIDOS = 'casa-recebidos';
+const ARQS = ['./', 'app.js', 'contabil.js', 'astro.js','banrisul.js', 'dre.js', 'orca.js', 'avisos.js', 'zero.js', 'viagem.js', 'carro.js', 'invest.js', 'reserva.js', 'dividas.js', 'copias.js', 'categorias.js', 'mapa.js', 'notas.js', 'notaslote.js', 'divide.js', 'carteira.js', 'mercado.js', 'lancar.js', 'futuros.js', 'busca.js', 'extrato.js', 'parser.js', 'tema.js', 'manifest.webmanifest', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/mascara-512.png', 'icones/apple-180.png',
   'lib/z-pdf.bin', 'lib/z-pdfw.bin', 'lib/z-tess.bin', 'lib/z-tessw.bin', 'lib/z-core.bin', 'lib/z-por.bin', 'lib/z-zx.bin', 'lib/z-zxw.bin'];
 
 /* O servidor pode entregar arquivo velho por alguns minutos depois de publicar. O ?v= evita isso,
