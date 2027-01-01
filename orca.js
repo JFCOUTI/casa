@@ -41,7 +41,7 @@ function montaAbas(){ montaDL(); for(const k in ABAS)if(k.startsWith('o:')){dele
 const mLab=m=>mesTxt(m), seM=(at,v,vz)=>`<input type="month" ${at} value="${v||''}" min="${ANO_INICIAL}-01" ${vz||''}>`;
 let itEd=null, abaEd=false; /* itEd = {i: índice ou -1, t: 'x'|'r'} */
 function vOrc(){ if(mem.obzV)return vZero();
-  const P=partidas(), M=mensais(P), px=mesMenos(hojeMes(),-1), PV=prevD(px.slice(0,4),P)||preve(px.slice(0,4),P), O=PV[px]||{}, R=resD(O), RI=realIt(P), g=Object.fromEntries(M.map(x=>[x.k,x])), mm=metaMeds(), ab=abatMeds(), cc=mediaCasa();
+  const P=partidas(), M=mensais(P), px=hojeMes(), PV=prevD(px.slice(0,4),P)||preve(px.slice(0,4),P), O=PV[px]||{}, R=resD(O), RI=realIt(P), g=Object.fromEntries(M.map(x=>[x.k,x])), mm=metaMeds(), ab=abatMeds(), cc=mediaCasa();
   const l=[...(cc||mem.proj?.casa!=null?[{k:'casa',n:DN.casa,med:cc,v:orcCasa()}]:[]),...M.map(x=>({k:x.k,n:x.nome,med:x.med,v:x.v,x})),...['assin','parc'].map(k=>({k,n:DN[k],so:true,v:O[k]||0})).filter(x=>x.v||foraO(x.k))].sort((a,b)=>(a.k==='remed'?-1:b.k==='remed'?1:b.v-a.v));
   const lin=o=>{ const f=foraO(o.k), dig=mem.proj?.[o.k]!=null, md=o.k==='remed'?modoMeds():dig?'valor':'media', ab2=conAb.has('q:'+o.k), sb=f?'fora do orçamento':o.so?'pelas datas de cobrança':md==='aba'?'previsto na aba Remédios':md==='valor'?'valor digitado':'média de 12 meses';
     return `<div class="lorc ${f?'offO':''}"><input type="checkbox" data-of="${o.k}" ${f?'':'checked'} aria-label="Contar ${esc(o.n)} no orçamento"><details class="fmes" data-kd="q:${o.k}" ${ab2?'open':''}><summary><span>${esc(o.n)}<br><span class="mut sm">${sb}</span></span><b>${f?'–':brl(o.v)}</b></summary>

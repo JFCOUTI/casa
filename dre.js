@@ -31,7 +31,9 @@ function realizaD(P,O){ const R=cxOn()?realizaC(P,O):realiza(P); if(usaF()){cons
 function realizaC(P,O){ const as=valSubs(), B=itensB(), dv=rtMapa(), M={}, I=[], põe=(k,v,m,p)=>{M[m]??={}; for(const x of dv(p,k,v)){M[m][x.k]=r2((M[m][x.k]||0)+x.v); I.push({k:x.k,v:x.v,m,p:x.p})}}; for(const p of P){ const r=linhaD(p,as,B); if(!r)continue; const l=p.c&&O.get(p.c); if(!l){põe(r[0],r[1],p.m,p);continue} l.filter(y=>!y.fut).forEach(y=>põe(r[0],r2(r[1]*y.v/p.c.v),y.m,p)) } return {M,I} }
 /* em que mês do previsto cai a assinatura ou parcela; e as cobranças do ano, com a de dezembro anterior, que é paga em janeiro */
 const mesPr=(s,d)=>{const m=d.slice(0,7); return s.parc?(cxOn()?parcCart(s)?pgDia(cartS(s),d).slice(0,7):m:/visa|nubank|cart/i.test(s.onde||'')?mesMenos(m,1):m):cxOn()&&!s.rec&&!diretaRE.test(s.onde||'')?(mem.corte?pgDia(cartS(s),faturaDe(d,cartS(s))).slice(0,7):mesMenos(m,-1)):m};
-function cobPr(a){ const de=(a-1)+'-11-01', l=cobrancas(de,(+a+1)+'-01-31',()=>true); if(cxOn())subs().forEach((s,i)=>{ if(!viva(s)||!s.prox||s.rec||s.parc)return; for(const n of [1,2]){const d=maisMes(s.prox,(sit(s).k-n)*s.per); if(d>=de&&d<a+'-01-01'&&!l.some(c=>c.s===s&&c.d===d))l.push({s,i,d})} }); 
+function cobPr(a){ const de=(a-1)+'-11-01', l=cobrancas(de,(+a+1)+'-01-31',()=>true); if(cxOn())subs().forEach((s,i)=>{ if(!viva(s)||!s.prox||s.rec||s.parc)return; const k=sit(s).k; for(let n=1;n<=15;n++){const d=maisMes(s.prox,(k-n)*s.per); if(d<de)break; if(d<a+'-01-01'&&!l.some(c=>c.s===s&&c.d===d))l.push({s,i,d})} }); 
+  /* e o que já foi cobrado neste ano, para o mês em curso não encolher no previsto */
+  subs().forEach((s,i)=>{ if(!viva(s)||!s.prox||s.rec)return; const k=sit(s).k; for(let n=1;n<=k;n++){const d=maisMes(s.prox,(k-n)*s.per); if(d.slice(0,4)===String(a)&&!l.some(c=>c.s===s&&c.d===d))l.push({s,i,d})} });
   /* o que se recebeu neste mês já passou da data, mas continua no previsto do mês */
   const hm=hojeMes(); if(hm.slice(0,4)===String(a))subs().forEach((s,i)=>{ if(!viva(s)||!s.prox||!s.rec)return; for(const n of [0,1]){const d=maisMes(s.prox,(sit(s).k-n)*s.per); if(d.slice(0,7)===hm&&!l.some(c=>c.s===s&&c.d.slice(0,7)===hm))l.push({s,i,d})} });
   return l }
@@ -120,7 +122,7 @@ function juntaSub(k,ms,A,B,I,de){ const R=B?subsD(k,ms,I,de):[], f=prevCat(k,ms,
 function vDre(P,J){
   const tela=[dreV,dreM,dreA,dreK,mfDG,cxOn()].join(); if(mfTela!==tela){mfTela=tela;mfEd=null} mfL=[]; const deU=catsD()&&mfUso();
   const OC=cxOn()?pagoEm(P):null, {M,I}=realizaD(P,OC), IN=cxOn()?realiza(P):{M,I}, reais=Object.keys(M).sort(), h=hojeMes(), prox=mesMenos(h,-1), a0=reais[0]?.slice(0,4)||h.slice(0,4), a1=(prox>reais.at(-1)?prox:reais.at(-1)).slice(0,4), anos=[]; for(let y=+a0;y<=+a1;y++)anos.push(String(y));
-  if(!anos.includes(dreA))dreA=prox.slice(0,4); if(!dreM)dreM=prox; const ano=dreV==='mes'?dreM.slice(0,4):dreA, PV=prevD(ano,P), ms=mesesD(ano), fech=m=>m<h&&!!M[m];
+  if(!anos.includes(dreA))dreA=h.slice(0,4); if(!dreM)dreM=h; const ano=dreV==='mes'?dreM.slice(0,4):dreA, PV=prevD(ano,P), ms=mesesD(ano), fech=m=>m<h&&!!M[m];
   const mes=dreV==='mes', A=PV&&(mes?PV[dreM]:somaD(ms.map(m=>PV[m]))), temR=mes?dreM<=h&&M[dreM]:ms.some(m=>M[m]&&m<=h)&&somaD(ms.map(m=>m<=h?M[m]:null)), B=temR||null, C=!mes&&PV?somaD(ms.map(m=>fech(m)?M[m]:PV[m])):null, ra=A&&resD(A), rb=B&&resD(B), rc=C&&resD(C), nm=ms.filter(m=>M[m]&&m<=h).length||1;
   /* colunas: previsto | realizado | diferença (mês) ou projeção (ano); sem previsto, realizado | média | % da receita */
   const cab=PV?['Previsto','Realizado',mes?'Diferença':'Projeção']:mes?['Realizado','% da receita']:['Realizado','Média por mês','% da receita'], pc=v=>rb?.l?fx(v/rb.l*100,0)+'%':'–';
