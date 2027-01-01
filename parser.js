@@ -200,6 +200,13 @@ function extNu(L,txt){
   return {k:'Nubank',titular:tit?tit.t:null,falhas,saldo:true,rows:o.map(({raw,...x})=>({...x,t:histPix(raw),...(quemPix(raw)?{q:quemPix(raw)}:{})}))} }
 function csv(s){ const l=s.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean); if(!/^Data,Valor,Identificador,Descri/i.test(l[0]||''))return null; let falhas=0; const rows=[];
   for(const x of l.slice(1)){ const m=x.match(/^(\d\d)\/(\d\d)\/(20\d\d),(-?\d+(?:\.\d+)?),[^,]*,"?(.*?)"?$/); if(!m){falhas++;continue} const q=quemPix(m[5]); if(+m[4])rows.push({k:'Nubank',d:iso(m[1],m[2],m[3]),v:r2(+m[4]),t:histPix(m[5]),...(q?{q}:{})}) } return {k:'Nubank',titular:null,falhas,rows} }
+/* extrato em OFX, o formato que os bancos exportam para programas de finanças. As marcas podem vir sem fechar. aviso = por que não serve */
+function ofx(s){ if(!/<OFX>/i.test(s))return null; const de=t=>t.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#0?39;|&apos;/g,"'").replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/[<>]/g,'').replace(/\s+/g,' ').trim(), g=(b,t)=>de(b.match(new RegExp('<'+t+'>([^<\\r\\n]*)','i'))?.[1]||''), org=g(s,'ORG');
+  if(!/<STMTRS>/i.test(s))return {aviso:/<CCSTMTRS>/i.test(s)?'é a fatura do cartão em OFX, que não traz o vencimento. Importe a fatura em PDF.':'não achei movimentos neste OFX.'};
+  const bk=(g(s,'BANKID')||g(s,'FID')).replace(/\D/g,'').replace(/^0+/,''), k=bk==='260'||/^NU /i.test(org)?'Nubank':bk==='104'||/caixa econ/i.test(org)?'Caixa':''; if(!k)return {aviso:`é do banco ${org||bk||'não informado'}. O OFX serve para a conta do Nubank e a da Caixa.`};
+  if(/^(SAVINGS|MONEYMRKT)$/i.test(g(s,'ACCTTYPE')))return {aviso:'é de poupança. O OFX serve só para a conta corrente.'}; if(!/^(BRL)?$/i.test(g(s,'CURDEF')))return {aviso:'não está em reais.'};
+  let falhas=0; const rows=[]; for(const b of s.split(/<STMTTRN>/i).slice(1)){ const x=b.split(/<\/STMTTRN>|<\/BANKTRANLIST>|<LEDGERBAL>/i)[0], d=g(x,'DTPOSTED').match(/^(20\d\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/), vt=g(x,'TRNAMT'), v=Number(/,\d{1,2}$/.test(vt)?vt.replace(/\./g,'').replace(',','.'):vt), m=g(x,'MEMO')||g(x,'NAME'); if(!d||!vt||!isFinite(v)){falhas++;continue} if(!v)continue; const q=quemPix(m)||(k==='Caixa'&&g(x,'MEMO')&&g(x,'NAME')!==m?g(x,'NAME'):''); rows.push({k,d:d[1]+'-'+d[2]+'-'+d[3],v:r2(v),t:histPix(m),...(q?{q}:{})}) }
+  return {k,titular:null,falhas,rows,...(rows.length?{}:{per:g(s,'DTSTART').replace(/^(\d{4})(\d\d).*/,'$1-$2')})} }
 /* fatura do cartão da Caixa: cada lançamento termina em D (débito) ou C (crédito) e a soma tem de dar o total impresso */
 function cartaoCaixa(txt){
   if(!/VALOR TOTAL DESTA FATURA/i.test(txt)||!/cart.es caixa/i.test(txt))return null;
@@ -347,6 +354,6 @@ function nota(L,forca,chQ){ { const s=!chQ&&(recSaude(L)||servico(L)||forca&&rec
   if(!it.length&&!danfe&&v>0){ const o=[]; for(const s of T){ const m=s.match(/^(.{3,}?)\s+(\d{1,3}(?:[.,]\d{1,3})?)\s+(\d{1,5}[.,]\d{2})(?!\d)/); if(m){const d=limpa(m[1]), q=qn(m[2]), u=qn(m[3]); if(d.length>=3)o.push([d.slice(0,120),q,u,r2(q*u)])} } if(o.length&&Math.abs(o.reduce((a,x)=>a+x[3],0)-v)<.011){it.push(...o); so=v} }
   const pago=pi>=0?U.slice(pi,pi+7).flatMap(s=>ms(s.replace(/(\d)[ .](\d\d)\W*$/,'$1,$2'))):[], dsc=U.some(s=>/DESCONTO|ESCONTOS/.test(s)&&ms(s).some(x=>x>0)), ok=v>0&&(ch&&danfe||Math.abs(so0-v)<.011&&!(dsc&&/[O0]R T[O0]TAL/.test(up)&&!/A PAGAR/.test(up))||pgs?.length>1&&pgs.every(x=>x.t)||pago.includes(v)&&ms(up).filter(x=>x===v).length>1), d=dd?.d||'';
   return {n,d,h,loc,v:v||null,pg,...(pgs?{pgs}:{}),ch,it,ok,pt:(ch?3:0)+(v?2:0)+(ok?2:0)+(d?1:0)+(it.length?1:0)} }
-return {ler,csv,num,r2,codigo,fotoCartao,nota,qrNota}
+return {ler,csv,ofx,num,r2,codigo,fotoCartao,nota,qrNota}
 })();
 if(typeof module!=='undefined')module.exports=Leitor;
