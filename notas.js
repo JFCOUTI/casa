@@ -88,7 +88,7 @@ function ntCola(r,t){ const n=Leitor.nota(String(t).slice(0,2e5).split(/\n/).map
 let ntPg=null; const NTMAX=5, kP=p=>chN(p)+'~'+p.cred, ntP0=(x={})=>({mp:'',v:null,lk:'',pc:1,...x});
 const mpT=m=>m.split(':')[0], mpA=m=>m.slice(m.indexOf(':')+1), mpVl=m=>mpT(m)==='vale'?mpA(m):'', mpN=m=>{const t=mpT(m), a=mpA(m); return t==='vale'?VALES[a]:t==='din'?'dinheiro':t==='pix'?`Pix (${a})`:t==='bol'?`boleto (${a})`:t==='deb'?`débito (${a})`:a};
 const mpDe=(p,h)=>{const a=p.cred; return CARTOES.includes(a)?'cred:'+a:a===CART?'din:'+a:(['pix','bol','deb'].includes(h)?h:/\bpix\b/i.test(p.t)?'pix':/bolet/i.test(p.t)?'bol':'deb')+':'+a};
-function ntMeios(){ const b=lnMeios()[0][1], g=(t,l)=>l.map(a=>[t+':'+a,a]); return [['Cartão de crédito',g('cred',CARTOES)],['Cartão de débito',g('deb',b)],['Pix',g('pix',b)],['Boleto',g('bol',b)],['Dinheiro',[['din:'+CART,'Dinheiro da carteira']]],...(vlOn().length?[['Vale',vlOn().map(k=>['vale:'+k,VALES[k]])]]:[])] }
+function ntMeios(){ const b=lnMeios()[0][1], g=(t,l)=>l.map(a=>[t+':'+a,a]); return [['Cartão de crédito',g('cred',cartU())],['Cartão de débito',g('deb',b)],['Pix',g('pix',b)],['Boleto',g('bol',b)],['Dinheiro',[['din:'+CART,'Dinheiro da carteira']]],...(vlOn().length?[['Vale',vlOn().map(k=>['vale:'+k,VALES[k]])]]:[])] }
 /* ligações da nota. As antigas têm só lk e cr */
 const ntLks=n=>n.ps||(n.lk?[{k:n.lk,...(n.cr?{cr:true}:{})}]:[]);
 function ntSet(n,l){ if(l.length){n.ps=l;n.lk=l[0].k} else {delete n.ps;delete n.lk} delete n.cr }

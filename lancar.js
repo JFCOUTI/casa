@@ -14,7 +14,7 @@ const r1M=d=>d<ANO_INICIAL+'-01-01'?ANO_INICIAL+'-01-01':d, chDe=x=>CARTOES.incl
 const nmV=x=>chN({d:r1M(x.d),t:x.t||'',v:x.v});
 function mudaV(x,v){ if(igV(x.v,v))return; const L=mem.mf?.l, a=chDe(x), nA=nmV(x); x.v=v; ntTroca(nA,nmV(x),x.k); if(L?.[a]){L[chDe(x)]=L[a];delete L[a]} }
 const faturaMan=(d,k)=>{const f=faturaDe(d,k), u=fechadaM(k); return u&&f.slice(0,7)<=u?mesMenos(u,-1)+'-'+VENCE[k]:f};
-const lnMeios=()=>[['Débito em conta: Pix, boleto ou cartão de débito',['Caixa','Nubank',...new Set(ext().map(m=>m.k))].filter((k,i,a)=>k!==CART&&a.indexOf(k)===i)],['Cartão de crédito',CARTOES],['Dinheiro',[CART]],...(vlOn().length?[['Vale',vlOn().map(k=>VALES[k])]]:[])], lnVale=n=>Object.keys(VALES).find(k=>VALES[k]===n);
+const lnMeios=()=>[['Débito em conta: Pix, boleto ou cartão de débito',['Caixa','Nubank',...new Set(ext().map(m=>m.k))].filter((k,i,a)=>k!==CART&&a.indexOf(k)===i)],['Cartão de crédito',cartU()],['Dinheiro',[CART]],...(vlOn().length?[['Vale',vlOn().map(k=>VALES[k])]]:[])], lnVale=n=>Object.keys(VALES).find(k=>VALES[k]===n);
 const lnMans=()=>[...ext().map((m,i)=>({x:m,i,a:'e'})).filter(y=>y.x.man&&y.x.v<0&&y.x.k!==CART),...lanc().map((x,i)=>({x,i,a:'l'})).filter(y=>y.x.man&&!y.x.vi)].sort((a,b)=>a.x.d<b.x.d?1:-1);
 function lnAbre(){ lnF={}; if(aba!=='ban')irPara('ban');else desenhar(); $('#f-lan')?.scrollIntoView({block:'start'}); $('[data-ln=v]')?.focus({preventScroll:true}) }
 function formLan(){ if(!lnF)return ''; const h=sD(hojeN()), cs=mfOn()?mfCats('d'):[];
