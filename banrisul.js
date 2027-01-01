@@ -3,6 +3,12 @@
    Aplicar e resgatar só muda o dinheiro de lugar. O extrato não traz o rendimento do ano mês a mês: a diferença entre o saldo do banco e o que entrou e saiu vira acerto de patrimônio, não receita. */
 const BRS='Banrisul', BRI='Banrisul: investimentos';
 const brAp=m=>m.k===BRS&&!m.cat&&/^(aplicacao|resgate|vencimento|rendimento do cdb|imposto devolvido)/.test(semA(m.t));
+/* o Banrisul é conta de investimento: fica fora do dinheiro do dia a dia, no Contábil e no saldo do DRE */
+const kDia=()=>[...new Set(ext().map(m=>m.k))].filter(k=>k!==BRS), INVS=[BRS,BRI];
+function brTabs(P,cs,tab){ if(!cs.some(c=>INVS.includes(c)))return ''; const g=Object.values(mem.inv?.[BRI]||{}).sort((a,b)=>a.d<b.d?1:-1)[0];
+  return (cs.includes(BRS)?tab(BRS,'Banrisul, conta',mensal(P,BRS),'Passagem do dinheiro entre os teus bancos e as aplicações. Não entra no dinheiro do dia a dia.'):'')+(cs.includes(BRI)?tab(BRI,BRI,mensal(P,BRI),g?.l?.length?`Em ${dBR(g.d)}: ${g.l.map(([n,v])=>`${esc(n)}, ${brl(v)}`).join('; ')}. Valores brutos, antes do imposto do resgate. O rendimento até o primeiro extrato está todo no começo do ano, porque o banco não o separa por mês.`:''):'') }
+/* no DRE, o que passou entre o dia a dia e os investimentos tem linha própria */
+function brDre(p,a){ const põe=(n,v)=>a[n]=r2((a[n]||0)+v), s=p.deb===BRS?1:p.cred===BRS?-1:0; if(!s)return; const c=s>0?p.cred:p.deb; if(c===TRANS){põe('Transferência para contas fora daqui',s*p.v);põe('Aplicado no Banrisul, menos o que voltou',-s*p.v)} else if(/^(Receita|Despesa): /.test(c))põe('Pago ou recebido direto no Banrisul',-s*p.v) }
 const temBr=()=>ext().some(m=>m.k===BRS);
 /* o saldo posto à mão, de antes dos extratos, sai da conta quando o banco traz os números */
 const brVelho=x=>x.k==='Ajuste'&&x.cred===PAT&&(x.deb===BRS&&temBr()||x.deb===BRI&&(temBr()||!!mem.inv?.[BRI]));

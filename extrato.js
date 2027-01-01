@@ -4,8 +4,8 @@
 let exK='', exI='', exF='', exAb=new Set();
 const exD=(d,n)=>d.slice(0,8)+String(n).padStart(2,'0'), exFim=m=>fimMes(m), exM=(v,mo)=>mo==='BRL'?brl(v):`${mo}\u00a0${fx(v)}`;
 function exContas(P=partidas()){ const l=[], S=new Set(P.flatMap(p=>[p.deb,p.cred])), gl=Object.keys(mem.glf||{}).sort((a,b)=>(b==='USD')-(a==='USD')||(a<b?-1:1)), põe=(id,g,n=id,mo='BRL')=>{if(!l.some(x=>x.id===id))l.push({id,g,n,mo,t:CARTOES.includes(id)?'cartao':'banco'})};
-  const ok=k=>S.has(k); ['Caixa','Nubank','Poupança'].filter(ok).forEach(k=>põe(k,'Contas')); ext().map(m=>m.k).filter(k=>!ehGl(k)&&k!==CART).forEach(k=>põe(k,'Contas')); if(ok(CART))põe(CART,'Contas','Carteira, em dinheiro');
-  if(ok(GLOB))põe(GLOB,'Contas globais','AstroPay em reais (BRL)'); gl.forEach(c=>põe('gl:'+c,'Contas globais','AstroPay, '+(GLN3[c]||c),c)); if(!gl.length&&ok(GLM))põe(GLM,'Contas globais'); if(ok(GLN))põe(GLN,'Contas globais','Nomad em dólar, valores em reais'); if(ok(GLS))põe(GLS,'Contas globais');
+  const ok=k=>S.has(k); ['Caixa','Nubank','Poupança'].filter(ok).forEach(k=>põe(k,'Contas')); ext().map(m=>m.k).filter(k=>!ehGl(k)&&k!==CART&&k!==BRS).forEach(k=>põe(k,'Contas')); if(ok(CART))põe(CART,'Contas','Carteira, em dinheiro');
+  INVS.filter(ok).forEach(k=>põe(k,'Investimentos',k===BRS?'Banrisul, conta':k)); if(ok(GLOB))põe(GLOB,'Contas globais','AstroPay em reais (BRL)'); gl.forEach(c=>põe('gl:'+c,'Contas globais','AstroPay, '+(GLN3[c]||c),c)); if(!gl.length&&ok(GLM))põe(GLM,'Contas globais'); if(ok(GLN))põe(GLN,'Contas globais','Nomad em dólar, valores em reais'); if(ok(GLS))põe(GLS,'Contas globais');
   CARTOES.filter(ok).forEach(k=>põe(k,'Cartões de crédito')); Object.keys(VALES).filter(k=>mem.vale?.m?.some(x=>x.k===k)).forEach(k=>põe('vale:'+k,'Vales',VALES[k]));
   [...S].filter(k=>k!==TRANS&&k!==PAT&&k!==GLM&&k!=='A classificar'&&!/^(Receita|Despesa): /.test(k)&&/^(Ativo|Passivo)$/.test(tipoC(k))).sort((a,b)=>a.localeCompare(b,'pt')).forEach(k=>põe(k,'Outras contas')); return l }
 /* saldo antes da primeira linha conhecida e todas as linhas, da mais antiga para a mais nova */
