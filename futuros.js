@@ -25,7 +25,7 @@ function futCart(P,ms){ const I=[], dv=rtMapa(), põe=(k,v,m,p)=>dv(p,k,v).forEa
     if(cx)(O.get(x)||[]).filter(y=>y.fut&&tem.has(y.m)).forEach(y=>põe(r[0],r2(r[1]*y.v/x.v),y.m,p));
     else if(tem.has(p.m))põe(r[0],r[1],p.m,p);
     const z=parcD(x); if(z&&x.v>0&&!(as(p)?.parc)&&!naSubs(x)){const l=U.get(z.k)??U.set(z.k,[]).get(z.k), a=l.find(a=>Math.abs(a.p.v-p.v)<.05); if(!a)l.push({p,n:z.n,N:z.N,k:r[0]}); else if(z.n>a.n)Object.assign(a,{p,n:z.n,k:r[0]})} }
-  for(const l of U.values())for(const {p,n,N,k} of l)for(let i=n+1;i<=N;i++){ const x=p.c, m=mesMenos(cx?(x.f||x.d).slice(0,7):p.m,n-i); if(tem.has(m))põe(k,p.v,m,{...p,r:null,fu:{id:'c'+chDe(x),x,src:p,tp:`parcela ${i} de ${N} no cartão`}}) }
+  for(const l of U.values())for(const {p,n,N,k} of l)for(let i=n+1;i<=N;i++){ const x=p.c, m=cx?pgDia(x.k,mesMenos((x.f||x.d).slice(0,7),n-i)+(x.f||x.d).slice(7)).slice(0,7):mesMenos(p.m,n-i); if(tem.has(m))põe(k,p.v,m,{...p,r:null,fu:{id:'c'+chDe(x),x,src:p,tp:`parcela ${i} de ${N} no cartão`}}) }
   return I }
 const proxMs=()=>Array.from({length:12},(_,i)=>mesMenos(hojeMes(),-1-i));
 /* a cobrança que chegou é de qual assinatura ou parcela? */
